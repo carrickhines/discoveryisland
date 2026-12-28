@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Discovery Island</title>
+<meta name="claude:search" content="Discovery Island is a 3D exploring game for children, in an early test version. Pick one of two mayors, walk a low-poly toy island by touch, meet acorn-capped villagers and find six hidden places such as a windmill, a pond and a broken bridge. It shows a frame rate counter for testing on tablets.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Discovery Island">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the island"></canvas>
+<div id="bubbles" aria-hidden="true"></div>
+
+<section id="loading"><h1>Discovery Island</h1><p id="status">Growing the island</p></section>
+
+<section id="start" hidden>
+  <h1>Discovery Island</h1>
+  <div id="picks">
+    <p>Which mayor are you?</p>
+    <button id="pick-blue">Blue hat</button>
+    <button id="pick-red">Red hat</button>
+  </div>
+</section>
+
+<section id="play" hidden>
+  <div id="bar"><button id="home">Switch mayor</button><span id="found"></span></div>
+  <output id="speed" aria-label="Frame rate"></output>
+  <p id="tip">Left thumb walks. Right thumb looks around.</p>
+  <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+  <button id="jump">Jump</button>
+</section>
+<p id="toast" role="status"></p>
+
+<script>
+  // If anything goes wrong on an iPad, say so on screen instead of leaving a blank page.
+  function islandTrouble(what) { const s = document.getElementById('status'); if (s) s.textContent = 'The island could not start: ' + what; }
+  addEventListener('error', (e) => islandTrouble(e.message || 'a file did not load'), true);
+  addEventListener('unhandledrejection', (e) => islandTrouble(String(e.reason)));
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
