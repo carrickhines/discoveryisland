@@ -1,5 +1,6 @@
 // The Builder's skills: harder math and precise language. Numbers are typed, not guessed.
 import * as D from './draw.js';
+import { HARDER, HARD_WORDS, HARD_ORDERS } from './harder.js';
 const { floor, round } = Math;
 const gcd = (a, b) => (b ? gcd(b, a % b) : a), lcm = (a, b) => a * b / gcd(a, b), fix = (v) => +v.toFixed(2), num = (v) => v.toLocaleString('en-US');
 
@@ -28,7 +29,7 @@ const ORDERS = [ // the job, the clear order, then unclear ones and what the sto
   ['Move the ladder closer to the wall.', 'Move the ladder two feet closer to the wall.', [['Move the ladder closer.', 'moved it closer to the pond', 'Closer to what? Name the wall.'], ['Move the wall closer to the ladder.', 'pushed the wall over', 'The ladder should move, not the wall.'], ['Move two ladders to the wall.', 'went looking for a second ladder', '"Two" should tell how far, not how many.']]],
 ];
 
-export const BUILDER = [
+const SKILLS = [
   { id: 'b-feet', name: 'Slate', title: 'Feet and inches', area: 'Measurement', job: 'cuts planks', gives: 'wood', make(R, lv) {
     if (lv >= 3 && R.chance(0.5)) { const c = R.int(11, 60), m = R.int(2, 9), a = c * 10 + m; return { key: `${c}cm${m}`, q: `The gap is ${c} cm ${m} mm. How many millimeters should {name} cut?`, slate: 'cm → mm', pic: D.gap(a, null, { label: `${c} cm ${m} mm` }), answer: a, unit: ' mm',
       wrong: [[c * 12 + m, 'used 12 instead of 10', `12 is for inches in a foot. A centimeter is 10 millimeters.`], [c + m, 'added different units', `Centimeters and millimeters are different sizes. Change the centimeters first.`], [c * 100 + m, 'used 100 instead of 10', `100 is for centimeters in a meter. A centimeter is 10 millimeters.`], [c * 10, 'forgot the extra millimeters', `The ${c} cm is right. Now add the extra ${m} mm.`]],
@@ -94,10 +95,12 @@ export const BUILDER = [
     if (lv >= 3) { const sx = R.int(1, 3), sy = R.int(1, 3), r = R.int(1, 4), u = R.int(1, 4); x = sx + r; y = sy + u; if (r === u || x === y) return this.make(R, lv); return { key: `m${sx}${sy}${r}${u}`, q: `{name} starts at ${P(sx, sy)} and walks ${r} right and ${u} up. Where does it stop?`, slate: P(sx, sy), pic: D.grid([[sx, sy, 'start']]), pick: true, answer: P(x, y), wrong: [[P(y, x), 'swapped the numbers', `Across comes first, then up.`], [P(sx + u, sy + r), 'mixed up right and up', `Right changes the first number. Up changes the second.`], [P(r, u), 'forgot the start', `It did not start at (0, 0). Add the steps to where it began.`]].filter((w, i, l) => w[0] !== P(x, y) && l.findIndex((o) => o[0] === w[0]) === i), did: (v) => { const [a, b] = v.match(/\d+/g).map(Number); return [`{name} ended up at ${v}.`, D.grid([[sx, sy, 'start'], [Math.min(8, a), Math.min(8, b), 'lost', D.INK.bad]])]; }, steps: [`Start at ${P(sx, sy)}.`, `Right ${r}: ${sx} + ${r} = ${x}. Up ${u}: ${sy} + ${u} = ${y}.`, `It stops at ${P(x, y)}.`], after: D.grid([[sx, sy, 'start'], [x, y, 'here', D.INK.good]], [sx, sy, x, y]) }; }
     return { key: `${x}${y}`, q: `The treasure is at T. What should {name} write on the map?`, slate: '( , )', pic: D.grid([[x, y, 'T']]), pick: true, answer: P(x, y), wrong: [[P(y, x), 'swapped the numbers', `Across comes first, then up. This one is backwards.`], [P(x, y + 1), 'one too high', `Follow the line from T straight across to the side. It meets ${y}.`], [P(x + 1, y), 'one too far across', `Follow the line from T straight down. It meets ${x}.`]],
       did: (v) => { const [a, b] = v.match(/\d+/g).map(Number); return [`{name} dug at ${v} and found only sand.`, D.grid([[x, y, 'T'], [a, b, 'dug here', D.INK.bad]])]; }, steps: [`Start at 0. Go across until you are under T: ${x}.`, `Then go up to T: ${y}.`, `Across first, then up: ${P(x, y)}.`], after: D.grid([[x, y, 'T', D.INK.good]], [0, 0, x, y]) }; } },
-  { id: 'b-word', name: 'Lapis', title: 'Word parts', area: 'Vocabulary', job: 'carves signs', gives: 'stone', make(R) {
-    const [w, part, means, root, a, bad] = R.pick(WORDS), suffix = w.endsWith(part) && !w.startsWith(part);
+  { id: 'b-word', name: 'Lapis', title: 'Word parts', area: 'Vocabulary', job: 'carves signs', gives: 'stone', make(R, lv) {
+    const [w, part, means, root, a, bad] = R.pick(lv >= 3 ? HARD_WORDS : WORDS), suffix = w.endsWith(part) && !w.startsWith(part);
     return { key: w, q: `What does "${w}" mean?`, slate: w, pic: D.big(w), pick: true, long: true, answer: a, wrong: bad.map(([v, why]) => [v, `misread "${suffix ? '-' + part : part + '-'}"`, why]), did: (v) => [`{name} read "${w}" as "${v}" and carved the wrong sign.`, D.big(w, { fill: D.INK.bad })],
       steps: [`Split the word: ${suffix ? `${root} + ${part}` : `${part} + ${root}`}.`, `"${suffix ? '-' + part : part + '-'}" means ${means}.`, `So "${w}" means ${a}.`], after: D.split(suffix ? [[root, 'the main part'], [part, means]] : [[part, means], [root, 'the main part']]) }; } },
-  { id: 'b-order', name: 'Amber', title: 'Clear orders', area: 'Language', job: 'leads the crew', gives: 'wood', make(R) {
-    const [job, a, bad] = R.pick(ORDERS); return { key: a, q: `${job} Which order should you give {name}?`, slate: '“ ”', pic: '', pick: true, long: true, answer: a, wrong: bad.map(([v, , why]) => [v, 'gave an unclear order', why]), did: (v) => [`{name} ${bad.find((b) => b[0] === v)[1]}.`, ''], steps: [`Name the exact thing.`, `Say which one, how much, or in what order.`, `The clear order is: "${a}"`], after: '' }; } },
+  { id: 'b-order', name: 'Amber', title: 'Clear orders', area: 'Language', job: 'leads the crew', gives: 'wood', make(R, lv) {
+    const [job, a, bad] = R.pick(lv >= 3 ? HARD_ORDERS : ORDERS); return { key: a, q: `${job} Which order should you give {name}?`, slate: '“ ”', pic: '', pick: true, long: true, answer: a, wrong: bad.map(([v, , why]) => [v, 'gave an unclear order', why]), did: (v) => [`{name} ${bad.find((b) => b[0] === v)[1]}.`, ''], steps: [`Name the exact thing.`, `Say which one, how much, or in what order.`, `The clear order is: "${a}"`], after: '' }; } },
 ];
+/** Levels 1 to 3 are above. Levels 4 and 5 come from harder.js. */
+export const BUILDER = SKILLS.map((s) => (HARDER[s.id] ? { ...s, top: 5, make: (R, lv) => (lv > 3 ? HARDER[s.id](R, lv) : s.make(R, lv)) } : s));

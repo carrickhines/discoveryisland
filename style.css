@@ -67,6 +67,7 @@ header p { margin: 2px 0 0; color: var(--dim); }
 .pic { background: #17232a; border-radius: 14px; padding: 8px; }
 .pic:empty { display: none; }
 .pic svg { display: block; width: 100%; height: auto; max-height: 34vh; }
+.pic:has(~ .keys) svg { max-height: 22vh; }
 .pic.small svg { max-height: 24vh; }
 .pic text { font-family: "Avenir Next", "Trebuchet MS", system-ui, sans-serif; }
 .q { margin: 0; font-size: 23px; line-height: 1.35; font-weight: 600; }
@@ -114,7 +115,7 @@ header p { margin: 2px 0 0; color: var(--dim); }
 #panel .miss td { padding-top: 0; color: var(--bad); font-size: 15px; }
 @media (orientation: portrait) {
   #panel { left: var(--l); width: auto; top: 38%; gap: 10px; }
-  .pic svg { max-height: 20vh; }
+  .pic svg, .pic:has(~ .keys) svg { max-height: 18vh; }
   .keys button { min-height: 56px; }
   #speed { top: calc(var(--t) + 56px); }
   #goal { top: calc(var(--t) + 56px); left: var(--l); transform: none; }
@@ -127,7 +128,7 @@ header p { margin: 2px 0 0; color: var(--dim); }
   #panel { padding: 10px 14px 12px; top: 30%; gap: 8px; }
   .q { font-size: 19px; }
   .pic { padding: 4px; }
-  .pic svg { max-height: 14vh; }
+  .pic svg, .pic:has(~ .keys) svg { max-height: 13vh; }
   .typed output { font-size: 30px; }
   .keys button { min-height: 48px; }
   .go { min-height: 52px; }

@@ -32,9 +32,14 @@ export function ask(s, level, R, avoid = []) {
 /* ---------- how a mayor is doing with one skill ---------- */
 export const DAY = 864e5, REST = [1, 3, 7, 14, 30];
 export const blank = () => ({ level: 1, run: 0, slips: 0, tries: 0, right: 0, learned: false, rests: 0, due: 0, misses: {} });
-/** Record a first try. Three clean in a row moves up a level, two slips in a row moves down. */
-export function record(r, ok, tag) {
-  r.tries++; if (ok) { r.right++; r.run++; r.slips = 0; if (r.run >= 3 && r.level < TOP) { r.level++; r.run = 0; } } else { r.run = 0; r.slips++; r.misses[tag] = (r.misses[tag] || 0) + 1; if (r.slips >= 2 && r.level > 1) { r.level--; r.slips = 0; } }
+/** A Builder does not start at the bottom: straight in at level 3, or 4 once two other skills have got that far. Never lowers a level. */
+export function place(r, path, s, skills) {
+  if (path !== 'build' || s.path !== 'build' || r.placed) return r; const strong = SKILLS.filter((o) => o.id !== s.id && skills[o.id]?.level >= 4).length >= 2;
+  r.level = Math.max(r.level, Math.min(s.top || TOP, strong ? 4 : 3)); r.run = 0; r.slips = 0; r.placed = 1; return r;
+}
+/** Record a first try. Gatherers move up after three clean in a row, Builders after two, and a Builder with no slips yet after every one. Two slips in a row moves down. */
+export function record(r, ok, tag, top = TOP) {
+  const need = !r.placed ? 3 : r.slipped ? 2 : 1; if (!ok) r.slipped = 1; r.tries++; if (ok) { r.right++; r.run++; r.slips = 0; if (r.run >= need && r.level < top) { r.level++; r.run = 0; } } else { r.run = 0; r.slips++; r.misses[tag] = (r.misses[tag] || 0) + 1; if (r.slips >= 2 && r.level > 1) { r.level--; r.slips = 0; } }
   return r;
 }
 /** Finishing a lesson: the skill rests, and comes back rusty after 1, 3, 7, 14 then 30 days. */

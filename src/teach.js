@@ -1,5 +1,5 @@
 // The lesson panel. A mayor teaches, the stone tries it, and the result is shown and explained.
-import { PATHS, SKILLS, ask, chance, same, record, finish, blank, rusty, bridgeJob, testBridge } from './lessons/index.js';
+import { PATHS, SKILLS, TOP, place, ask, chance, same, record, finish, blank, rusty, bridgeJob, testBridge } from './lessons/index.js';
 import * as D from './lessons/draw.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -13,6 +13,7 @@ export function makeTeacher({ el, save, kid, stones, voice, onChange, onLearned,
   const draw = (html, stageName) => { stage = stageName; el.innerHTML = html; el.scrollTop = 0; el.hidden = false; };
   const on = (sel, f) => el.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (e) => { voice.play('tap'); f(e.currentTarget); }));
   const head = (title, sub, pips = '') => `<header><div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>${pips}<button class="close" aria-label="Stop for now">✕</button></header>`;
+  const lv = () => q?.level ?? rec.level;
   const pips = () => `<div class="pips" role="img" aria-label="${hits} of 3">${[0, 1, 2].map((i) => `<i class="${i < hits ? 'on' : ''}"></i>`).join('')}</div>`;
   const close = () => { voice.stop(); el.hidden = true; el.innerHTML = ''; if (st) stones.slate(st, slateFor(st), st.state === 'awake'); st = null; stage = ''; onClose(); };
   const slateFor = (s) => (save.awake[s.id] ? s.title.split(/[ ,]/)[0] : '');
@@ -20,13 +21,13 @@ export function makeTeacher({ el, save, kid, stones, voice, onChange, onLearned,
 
   /* ---------- a lesson ---------- */
   function open(stone) {
-    st = stone; const k = kid(); rec = k.skills[st.id] ||= blank(); hits = 0; missed = 0; recent = []; aloud = PATHS[k.path].aloud || st.path === 'gather'; next();
+    st = stone; const k = kid(); rec = place(k.skills[st.id] ||= blank(), k.path, st, k.skills); hits = 0; missed = 0; recent = []; aloud = PATHS[k.path].aloud || st.path === 'gather'; next();
   }
   function next() {
     q = ask(st, rec.level, R, recent); recent = [...recent, q.key].slice(-6); typed = ''; st.state = save.awake[st.id] ? 'awake' : 'listening'; stones.slate(st, q.slate, true);
     const input = q.pick ? `<div class="options ${q.long ? 'long' : ''} ${q.pictures ? 'pictures' : ''}">${q.options.map((v, i) => `<button data-i="${i}">${typeof v === 'number' ? v.toLocaleString('en-US') : frac(v)}</button>`).join('')}</div>`
       : `<div class="typed"><output id="typed" aria-live="polite">&nbsp;</output><span>${esc(q.unit || '')}</span></div><div class="keys">${[1, 2, 3, 4, 5, '⌫', 6, 7, 8, 9, 0, q.decimal ? '.' : ''].map((v) => (v === '' ? '<span></span>' : `<button data-k="${v}">${v}</button>`)).join('')}</div><button class="go" id="teach" disabled>Teach it</button>`;
-    draw(`${head(st.name, st.title, pips())}<div class="pic">${q.pic}</div><p class="q">${frac(q.q)} ${SPEAK}</p>${input}`, 'question');
+    draw(`${head(st.name, `${st.title}, level ${lv()}`, pips())}<div class="pic">${q.pic}</div><p class="q">${frac(q.q)} ${SPEAK}</p>${input}`, 'question');
     on('.close', close); tapToCount(); on('.say', () => say(q.q, true)); on('.options button', (b) => answer(q.options[+b.dataset.i])); on('.keys button', (b) => key(b.dataset.k)); on('#teach', submit); say(q.q);
   }
   function key(k) { if (stage !== 'question' || q.pick) return; if (k === '⌫') typed = typed.slice(0, -1); else if (k === '.' ? !typed.includes('.') && q.decimal : typed.length < 6) typed += k; el.querySelector('#typed').textContent = typed || '\u00a0'; el.querySelector('#teach').disabled = !/\d/.test(typed); }
@@ -34,9 +35,9 @@ export function makeTeacher({ el, save, kid, stones, voice, onChange, onLearned,
   function tapToCount() { let n = 0; el.querySelectorAll('.pic .thing').forEach((t) => t.addEventListener('click', () => { if (t.dataset.n) return; t.dataset.n = ++n; const m = document.createElementNS('http://www.w3.org/2000/svg', 'text'); for (const [k, v] of Object.entries({ x: t.dataset.x, y: +t.dataset.y + 6, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 800, fill: '#fff', stroke: '#17232a', 'stroke-width': 4, 'paint-order': 'stroke' })) m.setAttribute(k, v); m.textContent = n; t.append(m); voice.play('tap'); say(String(n)); })); }
   const submit = () => { if (/\d/.test(typed)) answer(Number(typed)); };
   function answer(v) {
-    const ok = same(q.answer, v), w = ok ? null : q.why(v); record(rec, ok, w?.tag); onChange(); st.joy = ok; st.mood = ok ? 1.6 : 3; voice.play(ok ? 'right' : 'wrong');
+    const ok = same(q.answer, v), w = ok ? null : q.why(v); record(rec, ok, w?.tag, st.top || TOP); onChange(); st.joy = ok; st.mood = ok ? 1.6 : 3; voice.play(ok ? 'right' : 'wrong');
     if (ok) { hits++; const a = `${typeof v === 'number' ? v.toLocaleString('en-US') : v}${q.unit || ''}`; stones.slate(st, a.length < 9 ? a : 'Yes!', true);
-      draw(`${head(st.name, st.title, pips())}<div class="pic">${q.after}</div><p class="q good">${frac(praise(a))}</p><button class="go" id="next">${hits >= 3 ? 'Wake the stone' : 'Next'}</button>`, 'right'); on('.close', close); on('#next', () => (hits >= 3 ? learned() : next())); say(hits >= 3 ? 'Just right!' : 'Just right! Next.'); }
+      draw(`${head(st.name, `${st.title}, level ${lv()}`, pips())}<div class="pic">${q.after}</div><p class="q good">${frac(praise(a))}</p><button class="go" id="next">${hits >= 3 ? 'Wake the stone' : 'Next'}</button>`, 'right'); on('.close', close); on('#next', () => (hits >= 3 ? learned() : next())); say(hits >= 3 ? 'Just right!' : 'Just right! Next.'); }
     else { missed++; const d = q.did(v); stones.slate(st, '?', true); draw(`${head(st.name, 'What happened', pips())}<div class="pic">${d.pic}</div><p class="q bad">${frac(d.text)}</p><button class="go" id="why">Find out why</button>`, 'happened'); on('.close', close); on('#why', () => explain(w)); say(d.text); }
   }
   const praise = (a) => (q.long ? `Just right. ${st.name} understood.` : `Just right: ${a}. ${st.name} did it.`);
@@ -47,7 +48,7 @@ export function makeTeacher({ el, save, kid, stones, voice, onChange, onLearned,
   function learned() {
     const first = !save.awake[st.id], was = rec.learned; finish(rec, Date.now(), missed === 0); save.awake[st.id] = 1; st.state = 'awake'; st.joy = true; st.mood = 3.5; const gift = first ? 6 : 3; save.stock[st.gives] += gift; stones.slate(st, slateFor(st), true); onLearned(st, first); onChange(); voice.play('rune');
     const text = first ? `${st.name} is awake! Now ${st.name} ${st.job} for the village.` : was ? `${st.name} remembers it all.` : `${st.name} learned from you too.`;
-    draw(`${head(st.name, st.title, pips())}<div class="pic">${D.big('✦', { size: 72, fill: D.INK.glow })}</div><p class="q good">${esc(text)}</p><p class="note">You got ${gift} ${st.gives}. ${first ? 'A rune lit up on the Sleeping Ring.' : ''}</p><button class="go" id="done">Back to the island</button><button class="quiet" id="harder">Teach ${esc(st.name)} something harder</button>`, 'learned'); on('.close', close); on('#done', close); on('#harder', () => { hits = 0; missed = 0; next(); }); say(text);
+    draw(`${head(st.name, `${st.title}, level ${lv()}`, pips())}<div class="pic">${D.big('✦', { size: 72, fill: D.INK.glow })}</div><p class="q good">${esc(text)}</p><p class="note">You got ${gift} ${st.gives}. ${first ? 'A rune lit up on the Sleeping Ring.' : ''}</p><button class="go" id="done">Back to the island</button><button class="quiet" id="harder">Teach ${esc(st.name)} something harder</button>`, 'learned'); on('.close', close); on('#done', close); on('#harder', () => { hits = 0; missed = 0; next(); }); say(text);
   }
 
   /* ---------- building plans ---------- */
@@ -83,8 +84,8 @@ export function makeTeacher({ el, save, kid, stones, voice, onChange, onLearned,
 
   /* ---------- for parents ---------- */
   function report() {
-    st = null; aloud = false; const names = { blue: 'Blue mayor', red: 'Red mayor' }, now = Date.now(), body = Object.entries(save.kids).filter(([k]) => names[k]).map(([k, v]) => { const rows = SKILLS.filter((s) => v.skills[s.id]?.tries).map((s) => { const r = v.skills[s.id], miss = Object.entries(r.misses).sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${s.title}</td><td>${r.level} of 3</td><td>${r.right} of ${r.tries}</td></tr>${miss ? `<tr class="miss"><td colspan="3">Most common slip: ${esc(miss[0])} (${miss[1]})${rusty(r, now) ? '. Due for review' : ''}</td></tr>` : ''}`; }).join(''); return `<h3>${names[k]}, ${PATHS[v.path].label}</h3>${rows ? `<table><thead><tr><th>Skill</th><th>Level</th><th>Right</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">No lessons yet.</p>'}`; }).join('');
-    draw(`${head('For parents', 'What each mayor has practiced on this iPad')}${body}<p class="note">Every question counts once, on the first try. Three right in a row moves a skill up a level. Two misses in a row moves it down.</p>`, 'report'); on('.close', close);
+    st = null; aloud = false; const names = { blue: 'Blue mayor', red: 'Red mayor' }, now = Date.now(), body = Object.entries(save.kids).filter(([k]) => names[k]).map(([k, v]) => { const rows = SKILLS.filter((s) => v.skills[s.id]?.tries).map((s) => { const r = v.skills[s.id], miss = Object.entries(r.misses).sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${s.title}</td><td>${r.level} of ${s.top || TOP}</td><td>${r.right} of ${r.tries}</td></tr>${miss ? `<tr class="miss"><td colspan="3">Most common slip: ${esc(miss[0])} (${miss[1]})${rusty(r, now) ? '. Due for review' : ''}</td></tr>` : ''}`; }).join(''); return `<h3>${names[k]}, ${PATHS[v.path].label}</h3>${rows ? `<table><thead><tr><th>Skill</th><th>Level</th><th>Right</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">No lessons yet.</p>'}`; }).join('');
+    draw(`${head('For parents', 'What each mayor has practiced on this iPad')}${body}<p class="note">Every question counts once, on the first try. Gatherer moves up a level after three right in a row. Builder starts at level 3 and moves up faster. Two misses in a row moves either one down.</p>`, 'report'); on('.close', close);
   }
   addEventListener('keydown', (e) => { if (!stage) return; if (e.key === 'Escape') return close(); if (stage === 'question' && q && !q.pick) { if (/^[0-9.]$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('⌫'); else if (e.key === 'Enter') submit(); } });
   return { open, plans, bridge, report, close, slateFor, get busy() { return !!stage; }, get stone() { return st; }, get question() { return q; }, get stage() { return stage; } };

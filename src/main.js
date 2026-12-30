@@ -42,7 +42,8 @@ function choose(k) {
 }
 function pickPath() { $('path').hidden = false; $('play').hidden = true; }
 function begin() {
-  $('path').hidden = true; $('start').hidden = true; $('play').hidden = false; const now = Date.now(); for (const s of stones.list) if (s.state !== 'asleep') s.state = rusty(kid().skills[s.id], now) ? 'rusty' : 'awake';
+  $('path').hidden = true; $('start').hidden = true; $('play').hidden = false; const now = Date.now(); if (kid().path === 'build') for (const r of Object.values(kid().skills)) if (r.learned && !r.placed) r.due = Math.min(r.due, now - 1);   // woken on an easy question: ask for a harder one
+  for (const s of stones.list) if (s.state !== 'asleep') s.state = rusty(kid().skills[s.id], now) ? 'rusty' : 'awake';
   const awake = Object.keys(save.awake).length, hours = save.seen ? (now - save.seen) / 36e5 : 0, gain = Math.floor(min(8, hours) * awake * 1.5); if (gain >= 4 && hours > 0.5) { save.stock.wood += Math.ceil(gain / 2); save.stock.stone += Math.floor(gain / 2); toast(`While you were away, the stones gathered ${gain} things`); } else if (!awake) toast('Follow the light to a sleeping stone');
   remember(); hud(); if (PATHS[kid().path].aloud) voice.say(awake ? 'Welcome back, mayor!' : 'Follow the light to a sleeping stone.');
 }

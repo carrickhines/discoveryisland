@@ -19,7 +19,7 @@ export function makeMayor(cast, who, scale) {
   const root = new THREE.Group(), g = {}; root.scale.setScalar(scale);
   const joint = (n) => cast[`${who}.${n}`].joint;
   for (const n of ['body', 'legR', 'legL', 'head', 'armR', 'armL', 'foreR', 'foreL', 'shinR', 'shinL']) { const o = g[n] = new THREE.Group(), m = new THREE.Mesh(cast[`${who}.${n}`].geometry, paint), up = HANG[n], j = joint(n), k = up ? joint(up) : [0, 0, 0]; m.castShadow = m.receiveShadow = true; o.add(m); o.position.set(j[0] - k[0], j[1] - k[1], j[2] - k[2]); (up ? g[up] : root).add(o); }
-  let lamp = null; if (cast[`${who}.lantern`]) { lamp = new THREE.Group(); const m = new THREE.Mesh(cast[`${who}.lantern`].geometry, paint), f = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffd592' })); m.position.y = -0.262; m.castShadow = true; f.position.y = -0.165; f.scale.y = 1.7; lamp.add(m, f); root.add(lamp); }
+  let lamp = null; if (cast[`${who}.lantern`]) { lamp = new THREE.Group(); const m = new THREE.Mesh(cast[`${who}.lantern`].geometry, paint), f = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffd592' })); m.geometry.computeBoundingBox(); m.position.y = 0.03 - m.geometry.boundingBox.max.y; m.castShadow = true; f.position.y = -0.165; f.scale.y = 1.7; lamp.add(m, f); root.add(lamp); }
   const hand = new THREE.Vector3(); let step = 0, swing = 0, chop = 0, tall = 0;
   return { root, lamp, hit() { chop = 1; },
     /** `pace` runs from 0, standing, to 1, full speed. `air` is true mid-jump. `teach` is true in a lesson. */
