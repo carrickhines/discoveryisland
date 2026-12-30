@@ -29,6 +29,7 @@ export function movePlayer(p, input, camYaw, dt) {
   const ox = p.x, oz = p.z;
   let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
   for (const o of solidsNear(nx, nz)) {                                // slide around trees, houses and rocks
+    if (o.off) continue;
     const dx = nx - o.x, dz = nz - o.z, r = o.r + PLAYER.radius, d = hypot(dx, dz);
     if (d < r && p.y < o.y + o.h && d > 0.0001) { nx = o.x + dx / d * r; nz = o.z + dz / d * r; }
   }
@@ -58,11 +59,12 @@ export function makeCamera(p) {
     let clear = CAMERA.distance;
     for (let d = CAMERA.minDistance; d <= CAMERA.distance; d += 0.55) {
       const x = cam.x + dx * d, y = cam.y + dy * d, z = cam.z + dz * d;
-      if (solidsNear(x, z).some((o) => (hypot(x - o.x, z - o.z) < o.r + 0.15 && y < o.y + o.h) || (o.cr && hypot(x - o.x, y - o.cy, z - o.z) < o.cr))) { clear = max(CAMERA.minDistance, d - 0.6); break; }
+      if (solidsNear(x, z).some((o) => !o.off && (hypot(x - o.x, z - o.z) < o.r + 0.15 && y < o.y + o.h) || (!o.off && o.cr && hypot(x - o.x, y - o.cy, z - o.z) < o.cr))) { clear = max(CAMERA.minDistance, d - 0.6); break; }
     }
     cam.dist = lerp(cam.dist, clear, 1 - exp(-dt * (clear < cam.dist ? 9 : 2.2)));
     const x = cam.x + dx * cam.dist, z = cam.z + dz * cam.dist;
     cam.px = x; cam.pz = z; cam.py = max(cam.y + dy * cam.dist, heightAt(x, z) + 0.7, 0.6);
   };
+  cam.update({ x: 0, y: 0, lookX: 0, lookY: 0 }, 9);                   // start clear of trees and roofs
   return cam;
 }

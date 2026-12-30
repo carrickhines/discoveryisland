@@ -4,6 +4,14 @@ import * as THREE from '../vendor/three.module.js';
 import { PI, clamp, abs } from './util.js';
 
 export const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const leaves = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+
+/** A copy of a material that turns to a fine mesh wherever it hides the mayor. `hide.value` is how far away he is. */
+export const hide = { value: 0 };
+export function seeThrough(material) {
+  const m = material.clone(); m.onBeforeCompile = (s) => { s.uniforms.uHide = hide; s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uHide;
+    void main() { float ahead = vViewPosition.z; if (ahead < uHide + .35) { float open = 1. - smoothstep(1., 1.9, length(vViewPosition.xy)); if (open > fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584))))) discard; }`); }; return m;
+}
 const tint = new THREE.Color();
 
 export class Kit {
@@ -47,3 +55,4 @@ export function block(w, h, d, r = 0.06) {
   }
   return g;
 }
+block.cube = new THREE.BoxGeometry(1, 1, 1);

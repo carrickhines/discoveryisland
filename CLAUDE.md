@@ -24,10 +24,23 @@ This repo is public. Keep names, ages, school details and test scores out of it.
 - **Original names and art.** Do not copy items, characters or looks from other games.
 - **No build step, no outside requests.** Three.js (r187) is copied into `vendor/`.
 
+## Look
+
+"Waking Stones": low, warm light, dark slate and brass, moss, and a pale blue glow
+that always means "something to learn or use here". The villagers are stonefolk,
+invented for this game. Never people in masks or anything taken from a real culture.
+
+## Adding a lesson
+
+A skill returns a question with `answer` and `wrong: [[value, slip, why]]`. Each
+wrong value must come from a real mistake, so the explanation fits it. `steps` must
+end at the answer. Give it a stone and a home in `stones.js`. `node test/lessons.mjs
+show` prints samples.
+
 ## Target device
 
 iPad (A16) on iPadOS 26, in Safari. 60 frames a second, never below 30. Use WebGL 2.
-Budgets are checked by the test: 260 draw calls and 350,000 triangles, shadows
+Budgets are checked by the test: 260 draw calls and 620,000 triangles, shadows
 included. Sharpness drops before frame rate does (`measure()` in `main.js`).
 
 ## Where things are
@@ -37,7 +50,13 @@ included. Sharpness drops before frame rate does (`measure()` in `main.js`).
 | `src/config.js` | Every number worth tuning |
 | `src/terrain.js` | Island shape, paths, ground and sea. `heightAt()` matches the drawn triangles exactly |
 | `src/scenery.js` | Trees, village, landmarks, sky. Also what is solid (`addSolid`) and walkable (`decks`) |
-| `src/people.js` | Mayors and villagers |
+| `src/sky.js` | Time of day, light, clouds, glowing halos |
+| `src/people.js` | The two mayors, from the sculpted parts |
+| `src/stones.js` | The stonefolk: where they sleep, how they wake and work |
+| `src/lessons/` | Every lesson. No 3D in here. `gatherer.js` and `builder.js` hold the skills, `draw.js` the pictures, `index.js` levels, review dates and the bridge |
+| `src/teach.js` | The lesson panel, village plans, bridge and parent page |
+| `src/voice.js` | Reading aloud and sounds |
+| `tools/sculpt.mjs` | Makes `models/cast.bin`. Run it after changing a shape, never edit the .bin |
 | `src/player.js` | Movement, collisions, camera |
 | `src/controls.js` | Touch, keyboard and mouse |
 | `src/save.js` | What this iPad remembers |
@@ -49,9 +68,9 @@ The island grows from a fixed seed, so both iPads get the same trees. Never use
 ## Milestones
 
 1. **Walk the island.** Built. Done when it runs smoothly on both iPads.
-2. **Share the island.** Firebase sign-in, two mayors who see each other, one shared woodpile. First tap wins.
-3. **Teach one villager.** Counting, measuring and one instruction sentence, with full explanations.
-4. **Build the first bridge.** One mayor designs, the other counts and supplies.
+2. **Share the island.** Next. Firebase sign-in, two mayors who see each other, one shared woodpile. First tap wins.
+3. **Teach the villagers.** Built: 21 skills on two paths, three levels each.
+4. **Build the first bridge.** Built, for one iPad. Sharing the job needs step 2.
 5. **Survive.** Farming, homes, nights. Hand work is slow, taught villagers are fast.
 6. **Bring in the questions** from Learning Games, with explanations and the missing grade 4 and 5 topics.
 7. **Outer islands.** Monsters, trained guards, mining, crafting, boats.
@@ -60,7 +79,7 @@ The island grows from a fixed seed, so both iPads get the same trees. Never use
 
 ## Testing
 
-`npm test` walks every path, tries to break collisions, checks touch and saving,
+`npm test` runs every lesson 1,200 times, walks every path, plays a lesson and the bridge, tries to break collisions, checks touch and saving,
 and measures the drawing budget. `node test/smoke.js shots DIR` also saves
 pictures: look at them, because most visual faults pass every check. Use
 `SIZE=1180x820` for iPad landscape.

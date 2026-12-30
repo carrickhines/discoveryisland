@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Discovery Island</title>
-<meta name="claude:search" content="Discovery Island is a 3D exploring game for children, in an early test version. Pick one of two mayors, walk a low-poly toy island by touch, meet acorn-capped villagers and find six hidden places such as a windmill, a pond and a broken bridge. It shows a frame rate counter for testing on tablets.">
+<meta name="claude:search" content="Discovery Island is a 3D learning game for children. Two mayors walk an island at dusk, wake sleeping stone villagers by teaching them math and language, and use what the stones gather to build lamps, a hall and a bridge. Wrong lessons play out and are then explained step by step. It has a counting and letters path and a measuring, angles and fractions path.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Discovery Island">
@@ -11,26 +11,45 @@
 </head>
 <body>
 <canvas id="view" aria-label="3D view of the island"></canvas>
-<div id="bubbles" aria-hidden="true"></div>
 
-<section id="loading"><h1>Discovery Island</h1><p id="status">Growing the island</p></section>
+<section id="loading"><h1>Discovery Island</h1><p id="status">Waking the island</p></section>
 
 <section id="start" hidden>
   <h1>Discovery Island</h1>
-  <div id="picks">
+  <div class="picks">
     <p>Which mayor are you?</p>
-    <button id="pick-blue">Blue hat</button>
-    <button id="pick-red">Red hat</button>
+    <button id="pick-blue">Blue coat</button>
+    <button id="pick-red">Red coat</button>
+  </div>
+</section>
+
+<section id="path" hidden>
+  <div class="picks">
+    <p>What will you teach the stones?</p>
+    <button id="path-gather"><b>Gatherer</b><span>Counting, adding, letters and words. Read aloud.</span></button>
+    <button id="path-build"><b>Builder</b><span>Measuring, angles, fractions and big numbers.</span></button>
   </div>
 </section>
 
 <section id="play" hidden>
-  <div id="bar"><button id="home">Switch mayor</button><span id="found"></span></div>
+  <div id="bar">
+    <button id="more" aria-label="Menu">☰</button>
+    <div id="stock"><span><i class="wood"></i><b id="wood">0</b></span><span><i class="stone"></i><b id="stone">0</b></span><span><i class="rune"></i><b id="runes">0</b></span></div>
+  </div>
+  <div id="goal" hidden><i id="arrow">▲</i><span id="goal-name"></span></div>
   <output id="speed" aria-label="Frame rate"></output>
-  <p id="tip">Left thumb walks. Right thumb looks around.</p>
   <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+  <button id="act" hidden></button>
   <button id="jump">Jump</button>
+  <div id="menu" hidden>
+    <button id="home">Switch mayor</button>
+    <button id="change"></button>
+    <button id="sound"></button>
+    <button id="parents">For parents</button>
+    <p id="places"></p>
+  </div>
 </section>
+<aside id="panel" hidden aria-live="polite"></aside>
 <p id="toast" role="status"></p>
 
 <script>

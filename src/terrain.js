@@ -11,10 +11,13 @@ export const PLACES = {
   windmill: { x: -92, z: -58, r: 26, name: 'Windmill Hill' },
   pond: { x: 104, z: 92, r: 44, name: 'Quiet Pond' },
   bridge: { x: 318, z: 6, r: 22, name: 'the Broken Bridge' },
+  ring: { x: 27, z: -58, r: 17, name: 'the Sleeping Ring' },
   dock: { x: -22, z: 268, r: 24, name: 'South Dock' },
   lookout: { x: -30, z: -196, r: 20, name: 'Lookout Peak' },
   glider: { x: -196, z: 64, r: 20, name: 'the Unfinished Glider' },
 };
+PLACES.islet = { x: 373, z: 6, r: 11, name: 'the First New Shore' };
+export const RING = { x: 27, z: -58, r: 12 };
 export const VILLAGE = { x: 0, z: 0, r: 30 };
 export const ISLET = { x: 373, z: 6, r: 19 };
 
@@ -25,6 +28,7 @@ export const PATHS = [
   [[2, 16], [-14, 70], [16, 136], [-12, 204], [-22, 272]],
   [[30, -5], [66, 34], [84, 62], [80, 88]],
   [[-62, -56], [-58, -104], [-84, -148], [-50, -172], [-32, -190]],
+  [[8, -14], [20, -30], [26, -46]],
   [[-14, 6], [-70, 24], [-128, 16], [-160, 52], [-192, 62]],
 ].map((p) => new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z))).getPoints(p.length * 9).map((v) => [v.x, v.z]));
 
@@ -54,6 +58,7 @@ function shape(x, z) {
   y = lerp(y, -7, smooth(0.955, 1.09, t));
   y = level(y, x, z, { x: 315, z: 6 }, 9, 19, 2.6);
   const d = hypot(x - ISLET.x, z - ISLET.z) / ISLET.r;
+  y = level(y, x, z, RING, 13, 26, 4.2);
   return max(y, -7 + 10 * smooth(1.35, 0.62, d) + 0.6 * smooth(0.5, 0.1, d));
 }
 
@@ -100,15 +105,17 @@ export function buildGround(scene) {
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 fn = normalize(cross(dFdx(vW), dFdy(vW))); float up = abs(fn.y);
       float n = vn(vW.xz * .32), wide = vn(vW.xz * .021);
-      vec3 grass = mix(vec3(.13,.42,.055), vec3(.25,.55,.07), wide);
+      vec3 grass = mix(vec3(.065,.2,.085), vec3(.16,.27,.085), wide);
       grass *= .93 + .12 * smoothstep(.45, .6, n) + .3 * (up - .95);
-      vec3 sand = mix(vec3(.86,.66,.33), vec3(.93,.76,.44), smoothstep(.4, .6, n));
-      vec3 rock = mix(vec3(.36,.32,.27), vec3(.46,.42,.35), smoothstep(.4, .6, vn(vW.xy * .5 + vW.z * .4)));
+      vec3 sand = mix(vec3(.47,.4,.28), vec3(.56,.49,.35), smoothstep(.4, .6, n));
+      vec3 rock = mix(vec3(.13,.145,.17), vec3(.24,.26,.29), smoothstep(.4, .6, vn(vW.xy * .5 + vW.z * .4)));
       float edge = vW.y + (n - .5) * .5;
       vec3 c = mix(sand, grass, smoothstep(1.5, 1.62, edge));
-      c = mix(vec3(.62,.48,.26), c, smoothstep(.12, .3, edge));
+      c = mix(vec3(.3,.26,.2), c, smoothstep(.12, .3, edge));
       float path = texture2D(paths, vW.xz / ${SIZE.toFixed(1)} + .5).r;
-      c = mix(c, vec3(.78,.57,.3) * (.95 + .1 * n), smoothstep(.34, .46, path + (n - .5) * .22) * step(.6, vW.y));
+      vec2 sp = vW.xz * vec2(.82, 1.05); float row = floor(sp.y); sp.x += row * .43 + h2(vec2(row, 4.)) * .5; vec2 cellp = floor(sp), fp = fract(sp); float tone = h2(cellp + 9.);
+      float joint = min(min(fp.x, 1. - fp.x) * 1.2, min(fp.y, 1. - fp.y)); vec3 slab = mix(vec3(.155,.165,.18), vec3(.27,.285,.305), tone) * (.94 + .12 * n); slab = mix(vec3(.085,.12,.075), slab, smoothstep(.035, .07, joint) * step(.09, tone));
+      c = mix(c, slab, smoothstep(.34, .46, path + (n - .5) * .22) * step(.6, vW.y));
       c = mix(c, rock, smoothstep(.8, .76, up) * step(.6, vW.y));
       diffuseColor.rgb = c;`);
   };
@@ -127,26 +134,26 @@ export function buildGround(scene) {
 }
 
 /** The sea reads the island's depth, so shallows and foam follow the real shoreline. */
-export function buildSea(scene, haze) {
+export function buildSea(scene, haze, light) {
   const W = N + 1, data = new Uint8Array(W * W);
   for (let i = 0; i < data.length; i++) data[i] = clamp((H[i] + 7) / 9) * 255;
   const depth = new THREE.DataTexture(data, W, W, THREE.RedFormat); depth.unpackAlignment = 1; depth.magFilter = depth.minFilter = THREE.LinearFilter; depth.needsUpdate = true;
-  const uniforms = { t: { value: 0 }, depth: { value: depth }, haze: { value: haze } };
+  const uniforms = { t: { value: 0 }, depth: { value: depth }, haze: { value: haze }, light: { value: light } };
   scene.add(new THREE.Mesh(new THREE.CircleGeometry(2600, 48).rotateX(-PI / 2), new THREE.ShaderMaterial({ uniforms,
     vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
-    fragmentShader: `varying vec3 w; uniform float t; uniform sampler2D depth; uniform vec3 haze;
+    fragmentShader: `varying vec3 w; uniform float t; uniform sampler2D depth; uniform vec3 haze, light;
       float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
       void main(){
         vec2 uv=w.xz/${SIZE.toFixed(1)}+.5; float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
         float dep=mix(7.,-(texture2D(depth,uv).r*9.-7.),inside), dist=length(w-cameraPosition);
         float k=n(w.xz*.16+t*.09)*.6+n(w.xz*.42-t*.13)*.4;
-        vec3 c=mix(vec3(.05,.62,.58),vec3(.0,.22,.45),smoothstep(.3,6.5,dep+k*1.6));
+        vec3 c=mix(vec3(.05,.4,.42),vec3(.012,.13,.27),smoothstep(.3,6.5,dep+k*1.6));
         c+=.07*smoothstep(.64,.68,k)*smoothstep(260.,60.,dist);
         float e=dep+(k-.5)*.35;
         c=mix(c,vec3(.93,.98,.98),smoothstep(.2,.1,e));
         c=mix(c,vec3(.93,.98,.98),smoothstep(.86,.97,sin(e*7.-t*1.1))*smoothstep(1.5,.4,e)*.55);
-        c=mix(c,haze,smoothstep(220.,1500.,dist));
+        c=mix(c*light,haze,smoothstep(220.,1500.,dist));
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

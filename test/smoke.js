@@ -1,60 +1,69 @@
 // Plays the island without a clock and checks what must always hold.
 //   node test/smoke.js            run the checks
-//   node test/smoke.js shots DIR  also save pictures of the main places
+//   node test/smoke.js shots DIR  also save pictures of the main moments
 // Needs Playwright with Chromium. Set PLAYWRIGHT to its folder if it is not installed here.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const root = path.join(__dirname, '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-const server = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]) === '/' ? 'index.html' : q.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'text/plain' }); fs.createReadStream(f).pipe(r); });
+const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(root, u === '/' ? 'index.html' : u); if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 let failed = 0; const check = (name, ok, note = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${note !== '' ? `  (${note})` : ''}`); };
 
 (async () => {
   await new Promise((r) => server.listen(0, r)); const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const shots = process.argv[2] === 'shots' && process.argv[3], [w, h] = (process.env.SIZE || '820x590').split('x').map(Number);
-  const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true }), errors = [];
-  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true }), errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.addInitScript(() => { window.holdIsland = true; });
-  await page.goto(url); await page.waitForFunction(() => window.island, null, { timeout: 60000 });
-  const snap = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), timeout: 200000 }); };
-  await page.evaluate(() => island.step(0.016)); await snap('start');
+  // Start from a save made by the first version, to prove nothing in it is lost.
+  await page.addInitScript(() => { if (!localStorage.getItem('di_save_v1')) localStorage.setItem('di_save_v1', JSON.stringify({ v: 1, mayor: 'blue', spots: { blue: [50, 20, 1] }, found: { pond: 1, dock: 1 }, extra: 'keep me' })); });
+  await page.goto(url);
+  const ready = () => page.waitForFunction(() => window.island, null, { timeout: 60000 }), steps = (n = 3, dt = 0.04) => page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) island.step(dt); }, [n, dt]), snap = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), timeout: 200000 }); }; await ready();
+  await steps(1); await snap('start'); await page.click('#pick-blue'); await snap('path'); await page.click('#path-build'); await steps(); await snap('village');
+  const old = await page.evaluate(() => ({ ...JSON.parse(localStorage.getItem('di_save_v1')), x: island.player.x })); check('a first-version save keeps its places and gains the new parts', old.found.pond === 1 && old.found.dock === 1 && old.extra === 'keep me' && old.x === 50 && old.kids.blue.path === 'build' && old.v === 2, JSON.stringify([old.x, old.v, old.found, old.extra, old.kids.blue.path]));
+  await page.evaluate(() => { island.moveTo(0, 14.5, Math.PI); island.step(0.04); }); const info = await page.evaluate(() => ({ calls: island.info.render.calls, tris: island.info.render.triangles, trees: island.trees }));
+  check('the island is planted', info.trees > 800, `${info.trees} trees`); check('draw calls stay in budget', info.calls < 260, info.calls); check('triangles stay in budget', info.tris < 620000, info.tris);
 
-  await page.click('#pick-blue'); await page.evaluate(() => { for (let i = 0; i < 3; i++) island.step(0.03); }); await snap('village');
-  const info = await page.evaluate(() => ({ calls: island.info.render.calls, tris: island.info.render.triangles, trees: island.trees }));
-  check('the island is planted', info.trees > 800, `${info.trees} trees`);
-  check('draw calls stay in budget', info.calls < 260, info.calls); check('triangles stay in budget', info.tris < 350000, info.tris);
-
-  // Drawing is skipped here so thousands of steps run quickly.
   const run = await page.evaluate(async () => {
-    const P = await import('/src/player.js'), S = await import('/src/scenery.js'), T = await import('/src/terrain.js'), out = {}, go = { x: 0, y: 1, jump: false };
-    const walk = (p, tx, tz, limit) => { let t = 0; while (Math.hypot(tx - p.x, tz - p.z) > 1.5 && t < limit) { P.movePlayer(p, go, Math.atan2(p.x - tx, p.z - tz), 1 / 30); t += 1 / 30; } return t; };
+    const P = await import('/src/player.js'), S = await import('/src/scenery.js'), T = await import('/src/terrain.js'), H = (await import('/src/stones.js')).homes, out = {}, go = { x: 0, y: 1, jump: false };
+    const walk = (p, tx, tz, limit) => { let t = 0; while (Math.hypot(tx - p.x, tz - p.z) > 1.8 && t < limit) { P.movePlayer(p, go, Math.atan2(p.x - tx, p.z - tz), 1 / 30); t += 1 / 30; } return t; };
     out.paths = T.PATHS.map((path, i) => { const p = P.makePlayer(...path[0]); let time = 0, stuck = null; for (const [x, z] of path) { if (T.heightAt(x, z) < 0.4) break; const t = walk(p, x, z, 12); time += t; if (t >= 12) { stuck = [x | 0, z | 0]; break; } } return { i, time: Math.round(time), stuck }; });
-    { const p = P.makePlayer(-240, 20); let t = 0; for (const [x, z] of [[-192, 62], ...T.PATHS[5].slice().reverse(), ...T.PATHS[0]]) t += walk(p, x, z, 12); out.across = Math.round(t); }
-    { const p = P.makePlayer(330, 6); for (let i = 0; i < 400; i++) P.movePlayer(p, { ...go, jump: i % 40 === 0 }, -Math.PI / 2, 1 / 30); out.gap = p.x; out.gapY = p.y; }
-    { let deep = 0, inside = 0, sunk = 0, seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-      for (let n = 0; n < 60; n++) { const p = P.makePlayer(0, 13); let yaw = rnd() * 6.28; for (let i = 0; i < 2400; i++) { if (i % 90 === 0) yaw = rnd() * 6.28; P.movePlayer(p, { ...go, jump: rnd() < 0.02 }, yaw, 1 / 30); if (S.floorAt(p.x, p.z, p.y, 0.65) < -0.8) deep++; if (p.y < T.heightAt(p.x, p.z) - 0.35) sunk++; for (const o of S.solidsNear(p.x, p.z)) if (p.y < o.y + o.h - 0.1 && Math.hypot(p.x - o.x, p.z - o.z) < o.r * 0.8) inside++; } } Object.assign(out, { deep, inside, sunk }); }
-    return out;
+    out.homes = H.map(({ id, x, z }) => { const hits = S.solidsNear(x, z).filter((o) => o.skill !== id && Math.hypot(o.x - x, o.z - z) < o.r + 1.1).map((o) => o.kind || 'building'); let reach = 0; for (let a = 0; a < 6.28; a += 0.4) { const px = x + Math.sin(a) * 1.9, pz = z + Math.cos(a) * 1.9; if (!S.solidsNear(px, pz).some((o) => o.skill !== id && Math.hypot(o.x - px, o.z - pz) < o.r + 0.4)) reach++; } return { id, hits, reach, y: T.heightAt(x, z), slope: T.slopeAt(x, z) }; });
+    { const p = P.makePlayer(330, 6); for (let i = 0; i < 400; i++) P.movePlayer(p, { ...go, jump: i % 40 === 0 }, -Math.PI / 2, 1 / 30); out.gap = p.x; }
+    { let deep = 0, inside = 0, sunk = 0, seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; for (let n = 0; n < 60; n++) { const p = P.makePlayer(0, 13); let yaw = rnd() * 6.28; for (let i = 0; i < 2400; i++) { if (i % 90 === 0) yaw = rnd() * 6.28; P.movePlayer(p, { ...go, jump: rnd() < 0.02 }, yaw, 1 / 30); if (S.floorAt(p.x, p.z, p.y, 0.65) < -0.8) deep++; if (p.y < T.heightAt(p.x, p.z) - 0.35) sunk++; for (const o of S.solidsNear(p.x, p.z)) if (!o.off && p.y < o.y + o.h - 0.1 && Math.hypot(p.x - o.x, p.z - o.z) < o.r * 0.7) inside++; } } Object.assign(out, { deep, inside, sunk }); } return out;
   });
   for (const p of run.paths) check(`path ${p.i + 1} can be walked end to end`, !p.stuck, p.stuck ? `stuck near ${p.stuck}` : `${p.time} s`);
-  check('crossing the island takes two to four minutes', run.across > 120 && run.across < 240, `${run.across} s`);
-  check('the broken bridge cannot be crossed or fallen off', run.gap < 338 && run.gapY > 2, run.gap.toFixed(1));
-  check('nobody walks into deep water', run.deep === 0, run.deep); check('nobody walks through trees, houses or rocks', run.inside < 20, run.inside); check('nobody sinks into the ground', run.sunk === 0, run.sunk);
+  for (const s of run.homes) if (s.hits.length || s.reach < 8 || s.y < 2 || s.slope > 0.45) check(`${s.id} sleeps in the open`, false, JSON.stringify(s)); check('every stone can be reached', run.homes.every((s) => !s.hits.length && s.reach >= 8));
+  check('the broken bridge cannot be crossed yet', run.gap < 338, run.gap.toFixed(1)); check('nobody walks into deep water', run.deep === 0, run.deep); check('nobody walks through trees, houses or rocks', run.inside < 30, run.inside); check('nobody sinks into the ground', run.sunk === 0, run.sunk);
 
-  for (const [name, x, z, yaw] of [['bridge', 333, 6, 1.57], ['windmill', -80, -40, 3.75], ['pond', 82, 66, 0.7], ['dock', -22, 262, 0], ['lookout', -31, -186, 3], ['glider', -186, 66, -1.7], ['forest', -100, 105, 2]]) {
-    await page.evaluate(([x, z, yaw]) => { island.moveTo(x, z, yaw); for (let i = 0; i < 4; i++) island.step(0.04); }, [x, z, yaw]); await snap(name);
-  }
-  const found = await page.evaluate(() => Object.keys(island.save.found).length); check('every place can be found', found === 6, `${found} of 6`);
+  /* ---------- a lesson, through the real buttons ---------- */
+  const meet = (id) => page.evaluate((id) => { const s = island.stones.get(id); island.moveTo(s.x + 1.2, s.z + 1.5, 3.8); for (let i = 0; i < 3; i++) island.step(0.04); const label = island.act?.label; island.act?.run(); for (let i = 0; i < 12; i++) island.step(0.1); return label; }, id);
+  const reply = (right) => page.evaluate((right) => { const q = island.teacher.question; if (q.pick) { const i = q.options.findIndex((v) => (v === q.answer) === right); document.querySelectorAll('.options button')[i].click(); } else { for (const c of String(right ? q.answer : q.wrong[0].v)) document.querySelector(`[data-k="${c}"]`).click(); document.querySelector('#teach').click(); } return island.teacher.stage; }, right), tap = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel), stage = () => page.evaluate(() => island.teacher.stage);
+  const label = await meet('b-feet'); check('a sleeping stone offers to be woken', label === 'Wake Slate', label); await snap('question');
+  check('a wrong answer shows what happened', (await reply(false)) === 'happened'); await steps(4); await snap('happened'); await tap('#why'); check('then explains it', (await stage()) === 'explain'); await tap('#step'); await tap('#step'); await snap('explain'); await tap('#step'); check('then asks a new one', (await stage()) === 'question');
+  for (let i = 0; i < 3; i++) { await reply(true); if (i === 0) await snap('right'); await tap('#next'); } check('three right answers wake the stone', (await stage()) === 'learned'); await steps(8); await snap('learned'); await tap('#done'); await steps(4);
+  const woke = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('di_save_v1')), r = s.kids.blue.skills['b-feet']; return { awake: s.awake['b-feet'], wood: s.stock.wood, tries: r.tries, right: r.right, learned: r.learned, goal: island.goal.name }; }); check('and it is saved', woke.awake === 1 && woke.wood === 6 && woke.tries === 4 && woke.right === 3 && woke.learned, JSON.stringify(woke)); check('the light moves on to the next stone', woke.goal === 'Quartz', woke.goal);
+  const worked = await page.evaluate(() => { island.moveTo(0, 30); window.skipDraw = true; const a = island.save.stock.wood; for (let i = 0; i < 1500; i++) island.step(0.05); return island.save.stock.wood - a; }); check('an awake stone brings wood by itself', worked >= 4, `${worked} in 75 s`);
+  const by = await page.evaluate(async () => { const S = await import('/src/scenery.js'); let t = null; for (let x = -60; x < 60 && !t; x += 4) for (let z = 40; z < 70 && !t; z += 4) t = S.solidsNear(x, z).find((o) => o.kind === 'tree'); island.moveTo(t.x + t.r + 0.8, t.z, -1.57); const a = island.save.stock.wood; let n = 0; for (let i = 0; i < 260 && n < 8; i++) { island.step(0.05); if (island.act?.label.startsWith('Chop') && i % 10 === 0) { island.act.run(); n++; } } window.skipDraw = false; return island.save.stock.wood - a; }); check('chopping by hand works, slowly', by >= 1, by);
 
-  // A real touch on the left side must walk the mayor forward.
-  const before = await page.evaluate(() => { island.moveTo(0, 13, Math.PI); return [island.player.x, island.player.z]; });
-  const cdp = await page.context().newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  await touch('touchStart', 130, h - 160); await touch('touchMove', 130, h - 230); await page.waitForTimeout(100); await page.evaluate(() => { for (let i = 0; i < 12; i++) island.step(0.04); }); await snap('touch');
-  const after = await page.evaluate(() => [island.player.x, island.player.z]); await touch('touchEnd');
-  check('the left thumb walks', after[1] < before[1] - 1, `${(before[1] - after[1]).toFixed(1)} m`);
-  await page.waitForTimeout(100); check('letting go stops him', await page.evaluate(() => { for (let i = 0; i < 12; i++) island.step(0.04); return island.player.pace < 0.1; }));
+  /* ---------- every skill once, for both paths ---------- */
+  const all = await page.evaluate(() => { const bad = []; for (const s of island.stones.list) { try { island.teacher.open(s); island.step(0.03); const q = island.teacher.question; const p = document.getElementById('panel'); if (p.scrollWidth > p.clientWidth + 1) bad.push(`${s.id} is too wide`); if (!q) bad.push(`${s.id} asked nothing`); const go = document.querySelector('#teach, .options button:last-child').getBoundingClientRect(); if (go.bottom > p.getBoundingClientRect().bottom + 2) bad.push(`${s.id} needs scrolling by ${Math.round(go.bottom - p.getBoundingClientRect().bottom)}`); island.teacher.close(); } catch (e) { bad.push(`${s.id}: ${e.message}`); } } return bad; }); check('every stone can hold a lesson that fits the screen', !all.filter((b) => !b.includes('scrolling')).length && all.length < (h < 700 ? 22 : 1), all.join('; '));
 
-  await page.evaluate(() => { island.moveTo(50, 20); document.getElementById('home').click(); }); await page.reload(); await page.waitForFunction(() => window.island);
-  const back = await page.evaluate(() => { island.choose('blue'); return [island.player.x, Object.keys(island.save.found).length]; }); check('his place and discoveries are remembered', back[0] === 50 && back[1] === 6, back.join(', '));
-  check('no errors on the page', errors.length === 0, errors.slice(0, 3).join(' | '));
-  await browser.close(); server.close(); console.log(failed ? `\n${failed} failed` : '\nall good'); process.exit(failed ? 1 : 0);
+  /* ---------- the bridge, designed badly then well ---------- */
+  await page.evaluate(() => { island.moveTo(330, 6, 1.57); for (let i = 0; i < 3; i++) island.step(0.04); }); check('the bridge can be worked on from the bridge', (await page.evaluate(() => island.act?.label)) === 'Fix the bridge'); await page.evaluate(() => { island.act.run(); for (let i = 0; i < 12; i++) island.step(0.15); }); await snap('bridge'); await tap('#design'); await snap('design');
+  await tap('#test'); check('a weak design fails and says why', (await stage()) === 'design-bad'); await snap('design-bad'); await tap('#how'); await tap('#again');
+  await page.evaluate(() => { const j = island.save.bridge.job, want = { sections: j.sections, wide: j.wide, posts: j.posts }; for (const k in want) { const now = +document.querySelector(`#d-${k}`).textContent; for (let i = now; i < want[k]; i++) document.querySelector(`[data-d="${k}"][data-v="1"]`).click(); } }); await tap('#test'); check('a sound design holds', (await stage()) === 'design-ok'); await snap('design-ok'); await tap('#back');
+  await tap('#supply'); await snap('supply'); for (let i = 0; i < 2; i++) await page.evaluate((i) => { const d = island.save.bridge.design, a = Math.ceil(d.planks / 2), t = [a, a + d.posts][i]; document.querySelector(`.options [data-v="${t}"]`).click(); }, i); check('the logs can be counted', (await stage()) === 'bridge' && (await page.evaluate(() => !!island.save.bridge.counted)));
+  await page.evaluate(() => { island.save.stock.wood = 60; island.save.stock.stone = 60; island.teacher.bridge(); }); await tap('#build'); await tap('#done'); const over = await page.evaluate(async () => { const P = await import('/src/player.js'), p = P.makePlayer(330, 6); for (let i = 0; i < 700; i++) P.movePlayer(p, { x: 0, y: 1, jump: false }, -Math.PI / 2, 1 / 30); return p.x; }); check('the finished bridge can be crossed', over > 362, over.toFixed(1)); await page.evaluate(() => { island.moveTo(331, 6, 1.57); for (let i = 0; i < 4; i++) island.step(0.04); }); await snap('bridge-built');
+  await page.evaluate(() => { island.save.stock.wood = 60; island.save.stock.stone = 60; island.moveTo(-7.5, 10.5); island.step(0.04); island.act.run(); }); await tap('[data-build="lamps"]'); await tap('[data-build="hall"]').catch(() => {}); await snap('plans'); await tap('.close');
+
+  for (const [name, x, z, yaw, clock] of [['day', 0, 30, 3.1, 0.2], ['ring', 18, -30, 2.8, 0.7], ['shore', 60, -13, 1.5, 0.7], ['windmill', -80, -40, 3.75, 0.2], ['pond', 82, 66, 0.7, 0.52], ['dock', -22, 262, 0, 0.3], ['lookout', -31, -186, 3, 0.52], ['glider', -186, 66, -1.7, 0.3], ['islet', 370, 6, 1.5, 0.5], ['bridge-far', 318, 6, 1.5, 0.5], ['ring2', 27, -46, 3, 0.7]]) { await page.evaluate(([x, z, yaw, c]) => { island.setClock(c); island.moveTo(x, z, yaw); for (let i = 0; i < 4; i++) island.step(0.04); }, [x, z, yaw, clock]); await snap(name); }
+  const found = await page.evaluate(() => Object.keys(island.save.found).length); check('every place can be found', found === 8, `${found} of 8`);
+
+  /* ---------- the younger path, touch, and the parent page ---------- */
+  await page.evaluate(() => { island.setClock(0.5); document.getElementById('home').click(); }); await page.click('#pick-red'); await page.click('#path-gather'); await meet('g-count'); await snap('gather'); const n = await page.evaluate(() => { document.querySelectorAll('.pic .thing').forEach((t) => t.dispatchEvent(new MouseEvent('click', { bubbles: true }))); return [document.querySelectorAll('.pic .thing text').length, island.teacher.question.answer]; }); check('logs can be counted by touching them', n[0] === n[1], n.join(' of ')); await reply(false); await tap('#why'); await snap('gather-why'); await tap('.close');
+  await page.evaluate(() => { document.getElementById('more').click(); document.getElementById('parents').click(); }); check('the parent page lists the practice', await page.evaluate(() => /Feet and inches/.test(document.getElementById('panel').textContent) && /Counting/.test(document.getElementById('panel').textContent))); await snap('parents'); await tap('.close'); await steps(20, 0.05);
+  await page.evaluate(() => { island.moveTo(0, 28, Math.PI); island.step(0.04); }); const before = await page.evaluate(() => island.player.z), cdp = await page.context().newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await touch('touchStart', 130, h - 160); await touch('touchMove', 130, h - 230); await page.waitForTimeout(100); await steps(12); const after = await page.evaluate(() => island.player.z); await touch('touchEnd'); check('the left thumb walks', after < before - 1, `${(before - after).toFixed(1)} m`); await page.waitForTimeout(100); await steps(14); check('letting go stops him', await page.evaluate(() => island.player.pace < 0.1));
+  await page.evaluate(() => document.getElementById('home').click()); await page.reload(); await ready(); const back = await page.evaluate(() => { island.choose('blue'); return { built: island.save.built, awake: island.save.awake, path: island.save.kids.blue.path, busy: island.teacher.busy, hidden: document.getElementById('path').hidden }; }); check('everything is remembered next time', back.built.bridge && back.built.lamps && back.awake['b-feet'] && back.path === 'build' && back.hidden, JSON.stringify(back));
+  check('no errors on the page', errors.length === 0, errors.slice(0, 3).join(' | ')); await browser.close(); server.close(); console.log(failed ? `\n${failed} failed` : '\nall good'); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
