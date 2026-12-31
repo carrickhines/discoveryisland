@@ -7,10 +7,10 @@ export const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const leaves = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
 /** A copy of a material that turns to a fine mesh wherever it hides the mayor. `hide.value` is how far away he is. */
-export const hide = { value: 0 };
+export const hide = { value: 0 }, open = { value: 1 };
 export function seeThrough(material) {
-  const m = material.clone(); m.onBeforeCompile = (s) => { s.uniforms.uHide = hide; s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uHide;
-    void main() { float ahead = vViewPosition.z; if (ahead < uHide + .35) { float open = 1. - smoothstep(1., 1.9, length(vViewPosition.xy)); if (open > fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584))))) discard; }`); }; return m;
+  const m = material.clone(); m.onBeforeCompile = (s) => { s.uniforms.uHide = hide; s.uniforms.uOpen = open; if (m.isMeshBasicMaterial) { s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vViewPosition;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nvViewPosition = -mvPosition.xyz;'); s.fragmentShader = `varying vec3 vViewPosition;\n${s.fragmentShader}`; } s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uHide, uOpen;
+    void main() { float ahead = vViewPosition.z; if (ahead < uHide + .35) { float hole = 1. - smoothstep(1. * uOpen, 1.9 * uOpen, length(vViewPosition.xy)); if (hole > fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.0671, .00584))))) discard; }`); }; return m;
 }
 const tint = new THREE.Color();
 

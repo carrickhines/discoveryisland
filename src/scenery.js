@@ -92,12 +92,12 @@ export function plantGrass(scene) {
     scene.add(m); sets.push({ m, list });
   }
   const O = new THREE.Object3D(); let lx = 1e9, lz = 1e9;
-  return { update(x, z) {
+  return { again() { lx = 1e9; }, update(x, z) {
     if (hypot(x - lx, z - lz) < 1.5) return; lx = x; lz = z;
     for (const { m, list } of sets) {
       list.forEach(([u, v, turn, size], i) => {
         const gx = u + Math.round((x - u) / area) * area, gz = v + Math.round((z - v) / area) * area, y = heightAt(gx, gz);
-        const ok = y > 1.8 && pathMask(gx, gz) < 0.2 && slopeAt(gx, gz) < 0.6;
+        const ok = floorAt(gx, gz, 99, 0) < y + 0.01 && y > 1.8 && pathMask(gx, gz) < 0.2 && slopeAt(gx, gz) < 0.6;
         O.position.set(gx, y - 0.02, gz); O.rotation.y = turn; O.scale.setScalar(ok ? size * smooth(23, 15, hypot(gx - x, gz - z)) : 0); O.updateMatrix(); m.setMatrixAt(i, O.matrix);
       });
       m.instanceMatrix.needsUpdate = true;
@@ -147,8 +147,7 @@ export function buildVillage(scene) {
   for (let r = 0; r < 5; r++) { k.add(block.cube, '#6e5a4a', [0, 0.24, -2.6 + r * 1.3], [10.3, 0.2, 0.7]); for (let i = 0; i < 9; i++) { const x = -4.6 + i * 1.15, z = -2.6 + r * 1.3; k.add(cone(0.17, 0.34, 6), '#d98144', [x, 0.36, z], 1, [PI, 0, 0]); for (const a of [-0.5, 0.5]) k.add(cone(0.09, 0.62, 3), '#4f8a5c', [x + a * 0.2, 0.75, z], 1, [0, 0, -a]); } }
   // well
   place(k, 9, 8); k.add(post(1.05, 1.15, 1, 14), '#7b8087', [0, 0.45, 0]).add(post(0.8, 0.8, 0.05, 14), '#2a7f9a', [0, 0.93, 0]).add(post(0.08, 0.08, 1.9, 7), '#8a5a3a', [-0.95, 1.5, 0]).add(post(0.08, 0.08, 1.9, 7), '#8a5a3a', [0.95, 1.5, 0]).add(cone(1.5, 0.9, 4), '#46566c', [0, 2.8, 0], 1, [0, PI / 4, 0], true).add(post(0.07, 0.07, 1.9, 7), '#6d4630', [0, 2.1, 0], 1, [0, 0, PI / 2]); addSolid({ x: 9, z: 8, r: 1.2, h: 3, y: 3.4 });
-  // log pile and blackboard
-  place(k, 8, -8, 0.5); for (let r = 0, c = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++, c++) { const x = (i - (3 - r) / 2) * 0.66, y = 0.36 + r * 0.57; k.add(post(0.32, 0.32, 2.6, 10), '#9a6540', [x, y, 0], 1, [PI / 2, 0, 0]).add(post(0.25, 0.25, 2.63, 10), '#f0c98d', [x, y, 0], 1, [PI / 2, 0, 0]); } addSolid({ x: 8, z: -8, r: 1.45, h: 1.9, y: 3.4 });
+  // blackboard (the log pile lives in piles.js)
   place(k, -9, 9, 2.3); k.add(block(2.9, 1.8, 0.14), '#b0743f', [0, 1.6, 0]).add(block(2.6, 1.5, 0.05, 0.02), '#26343a', [0, 1.6, 0.08]).add(block(0.16, 2.2, 0.16, 0.04), '#8a5a3a', [-1.1, 1, -0.1]).add(block(0.16, 2.2, 0.16, 0.04), '#8a5a3a', [1.1, 1, -0.1]); addSolid({ x: -9, z: 9, r: 1.1, h: 2.5, y: 3.4 });
   sign(k, 24, 3.5, 0, '#c9b48a'); sign(k, -7, 28, PI / 2 + PI, '#c9b48a'); sign(k, -27, -14, PI * 0.72, '#c9b48a');
   k.mesh(scene); LAMPS.push([0, 4.6, 1, 2.2]); return { flame, glow: glow.mesh(scene, false, new THREE.MeshBasicMaterial({ vertexColors: true })).material };

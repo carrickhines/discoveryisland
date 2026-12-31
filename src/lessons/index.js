@@ -1,12 +1,13 @@
 // Turns a skill into a question, and keeps track of how each mayor is doing. No page or 3D in here.
 import { GATHERER } from './gatherer.js';
 import { BUILDER } from './builder.js';
+import { MORE_GATHER, MORE_BUILD } from './more.js';
 
 export const PATHS = {
-  gather: { label: 'Gatherer', about: 'Counting, adding, letters and words', skills: GATHERER, aloud: true },
-  build: { label: 'Builder', about: 'Measuring, angles, fractions and big numbers', skills: BUILDER, aloud: false },
+  gather: { label: 'Gatherer', about: 'Counting, adding, shapes, letters and words', skills: [...GATHERER, ...MORE_GATHER], aloud: true },
+  build: { label: 'Builder', about: 'Measuring, angles, fractions and big numbers', skills: [...BUILDER, ...MORE_BUILD], aloud: false },
 };
-export const SKILLS = [...GATHERER.map((s) => ({ ...s, path: 'gather' })), ...BUILDER.map((s) => ({ ...s, path: 'build' }))];
+export const SKILLS = Object.entries(PATHS).flatMap(([path, p]) => p.skills.map((s) => ({ ...s, path })));
 export const skill = (id) => SKILLS.find((s) => s.id === id);
 
 export const chance = (next = Math.random) => ({

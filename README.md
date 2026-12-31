@@ -9,11 +9,17 @@ island. Teach one something true and it wakes, lights a rune on the Sleeping Rin
 and starts gathering wood and stone. Teach it something wrong and it does exactly
 what it was told, then the game shows what happened, why, and how to get it right.
 
-- **Two paths.** Gatherer: counting, adding, tens, measuring, letters and words,
-  read aloud. Builder: feet and inches, area, long multiplication and division,
-  fractions, angles, decimals, volume, coordinates and careful words.
-- **Things to build** with what the stones gather: shore lamps, the Long Hall, and
-  a bridge that one mayor designs while the other counts the logs.
+- **Two paths, never mixed.** Gatherer: counting, adding, tens, shapes, clocks,
+  coins, rhymes, letters and words, read aloud. Builder: long multiplication and
+  division, fractions, decimals, percents, ratios, averages, negative numbers,
+  angles, volume, coordinates and careful words. A mayor only meets his own stones.
+- **Your own house.** Pick a spot, a size and colors, answer the building questions,
+  then walk in and sleep until morning.
+- **A real stockpile.** Every log and stone is there in the village, ten to a layer,
+  and bundled in tens on the screen.
+- **Always one next step:** a light, arrows on the ground and a card that says what
+  to do. Tap the card to hear it.
+- **Village projects:** shore lamps, the Long Hall and the broken bridge.
 - **Menu, For parents:** what each mayor has practiced and the most common slip.
 
 Not here yet: seeing each other on two iPads. For now each iPad keeps its own island.

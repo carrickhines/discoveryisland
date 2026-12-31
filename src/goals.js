@@ -1,0 +1,22 @@
+// The one thing to do next. There is always exactly one, for either mayor. No page or 3D in here.
+import { PATHS, TOP, rusty } from './lessons/index.js';
+import { STAGES } from './lessons/house.js';
+import { PLOTS } from './houses.js';
+
+export const PROJECTS = { lamps: { name: 'Lamps along the shore road', about: 'Light the way to the Broken Bridge.', wood: 14, stone: 10 }, hall: { name: 'The Long Hall', about: 'A big house where every stone can shelter.', wood: 36, stone: 36 } };
+export const canPay = (stock, p) => stock.wood >= p.wood && stock.stone >= p.stone;
+export const homeOf = (save, who) => { const mine = Object.entries(save.houses).filter(([, h]) => h.by === who); return mine.find(([, h]) => h.stage < 4) || mine[0] || null; };
+
+export function nextGoal({ save, who, now, night, stones, bridge }) {
+  const kid = save.kids[who], path = kid.path, list = PATHS[path].skills, rec = (s) => kid.skills[s.id], learned = list.filter((s) => rec(s)?.learned).length, asleep = list.find((s) => !rec(s)?.learned), stock = save.stock, home = homeOf(save, who);
+  const spot = (id) => PLOTS.find((p) => p.id === id), stone = (s, label, say, kind = 'teach') => { const st = stones.get(s.id); return { key: `${kind}-${s.id}-${rec(s)?.tries || 0}`, kind, icon: kind === 'wake' ? '✦' : '★', id: s.id, x: st.x, z: st.z, name: label, say }; };
+  if (home) { const [id, h] = home, p = spot(id);
+    if (h.stage < 4) { const s = STAGES[h.stage]; if (canPay(stock, s) && (learned >= 2 + h.stage || !asleep)) return { key: `house-${id}-${h.stage}`, kind: 'house', icon: '⌂', id, x: p.front.x, z: p.front.z, name: `Build ${s.name}`, say: `Follow the lights to your house. It is time to build ${s.name}.` }; }
+    else if (!save.slept[who] || night) return { key: `bed-${save.slept[who] || 0}`, kind: 'bed', icon: '☾', id, x: p.x, z: p.z, name: 'Go to bed', say: night ? 'It is dark. Go to your house and go to bed.' : 'Your house is ready. Walk in and try the bed.' };
+  } else if (learned >= 2 && canPay(stock, STAGES[0])) { const free = PLOTS.filter((p) => !save.houses[p.id]), p = free.find((q) => q.id === (who === 'red' ? 'p1' : 'p2')) || free[0]; if (p) return { key: `plot-${p.id}`, kind: 'house', icon: '⌂', id: p.id, x: p.front.x, z: p.front.z, name: 'Start your house', say: 'You can build your own house! Follow the lights.' }; }
+  if (asleep) return stone(asleep, `Wake ${asleep.name}`, `Follow the lights to ${asleep.name}. ${asleep.name} is asleep. Wake it up!`, 'wake');
+  for (const [id, p] of Object.entries(PROJECTS)) if (!save.built[id] && canPay(stock, p)) return { key: `plan-${id}`, kind: 'plans', icon: '⌂', id, x: -6.6, z: 11.2, name: id === 'lamps' ? 'Build the lamps' : 'Build the Long Hall', say: 'We have enough wood and stone. Go to the village board and build something new.' };
+  const old = list.filter((s) => rusty(rec(s), now)); const ranked = (old.length ? old : list).slice().sort((a, b) => (rec(a).level / (a.top || TOP) - rec(b).level / (b.top || TOP)) || ((rec(a).at || 0) - (rec(b).at || 0))), pick = ranked[0];
+  if (!save.built.bridge && !old.length && learned >= list.length && (kid.practiced || 0) % 4 === 0) return { key: 'bridge', kind: 'bridge', icon: '⌂', id: 'bridge', x: bridge.x + 4, z: bridge.z, name: 'Fix the bridge', say: 'It is time to fix the broken bridge. Follow the lights. It is a long walk!' };
+  return stone(pick, old.length ? `Remind ${pick.name}` : `Teach ${pick.name} more`, `Follow the lights to ${pick.name}. ${old.length ? `${pick.name} forgot something. Teach it again.` : `${pick.name} wants to learn more.`}`);
+}

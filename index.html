@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Discovery Island</title>
-<meta name="claude:search" content="Discovery Island is a 3D learning game for children. Two mayors walk an island at dusk, wake sleeping stone villagers by teaching them math and language, and use what the stones gather to build lamps, a hall and a bridge. Wrong lessons play out and are then explained step by step. It has a counting and letters path and a measuring, angles and fractions path.">
+<meta name="claude:search" content="Discovery Island is a 3D learning game for children. Two mayors walk an island at dusk, wake sleeping stone villagers by teaching them math and language, and use what the stones gather to build lamps, a hall, a bridge and their own houses. Wrong lessons play out and are then explained step by step. It has a counting and letters path and a measuring, angles and fractions path.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Discovery Island">
@@ -26,17 +26,17 @@
 <section id="path" hidden>
   <div class="picks">
     <p>What will you teach the stones?</p>
-    <button id="path-gather"><b>Gatherer</b><span>Counting, adding, letters and words. Read aloud.</span></button>
-    <button id="path-build"><b>Builder</b><span>Measuring, angles, fractions and big numbers.</span></button>
+    <button id="path-gather"><b>Gatherer</b><span>Counting, adding, shapes, letters and words. Read aloud.</span></button>
+    <button id="path-build"><b>Builder</b><span>Fractions, percents, angles and big numbers.</span></button>
   </div>
 </section>
 
 <section id="play" hidden>
   <div id="bar">
     <button id="more" aria-label="Menu">☰</button>
-    <div id="stock"><span><i class="wood"></i><b id="wood">0</b></span><span><i class="stone"></i><b id="stone">0</b></span><span><i class="rune"></i><b id="runes">0</b></span></div>
+    <div id="stock"><span class="res wood"><i class="wood"></i><b id="wood">0</b><em id="wood-heap" aria-hidden="true"></em></span><span class="res stone"><i class="stone"></i><b id="stone">0</b><em id="stone-heap" aria-hidden="true"></em></span><span><i class="rune"></i><b id="runes">0</b></span></div>
   </div>
-  <div id="goal" hidden><i id="arrow">▲</i><span id="goal-name"></span></div>
+  <button id="goal" hidden aria-label="What to do next"><i id="arrow">▲</i><span id="goal-icon"></span><span><b id="goal-name"></b><small id="goal-far"></small></span></button>
   <output id="speed" aria-label="Frame rate"></output>
   <div id="stick" aria-hidden="true"><div id="knob"></div></div>
   <button id="act" hidden></button>
@@ -51,6 +51,7 @@
 </section>
 <aside id="panel" hidden aria-live="polite"></aside>
 <p id="toast" role="status"></p>
+<div id="night" aria-hidden="true"></div>
 
 <script>
   // If anything goes wrong on an iPad, say so on screen instead of leaving a blank page.

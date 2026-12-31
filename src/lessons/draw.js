@@ -4,8 +4,8 @@ export const INK = { chalk: '#eef2ea', dim: '#8fa3ab', wood: '#dba468', dark: '#
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const svg = (inner, h = 170, label = '', w = 400) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">${inner}</svg>`;
 export const text = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.size || 20}" fill="${o.fill || INK.chalk}" text-anchor="${o.at || 'middle'}" font-weight="${o.weight || 600}">${esc(s)}</text>`;
-const rect = (x, y, w, h, fill, o = {}) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${max(0, w).toFixed(1)}" height="${max(0, h).toFixed(1)}" rx="${o.r ?? 3}" fill="${fill}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="${o.sw || 2}"` : ''} ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} opacity="${o.op ?? 1}"/>`;
-const line = (x1, y1, x2, y2, c = INK.chalk, w = 2, dash = '') => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${dash && `stroke-dasharray="${dash}"`}/>`;
+export const rect = (x, y, w, h, fill, o = {}) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${max(0, w).toFixed(1)}" height="${max(0, h).toFixed(1)}" rx="${o.r ?? 3}" fill="${fill}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="${o.sw || 2}"` : ''} ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} opacity="${o.op ?? 1}"/>`;
+export const line = (x1, y1, x2, y2, c = INK.chalk, w = 2, dash = '') => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${dash && `stroke-dasharray="${dash}"`}/>`;
 
 const thing = { // each fits a 30 by 30 square
   log: (x, y) => rect(x + 1, y + 8, 28, 15, INK.dark, { r: 7 }) + `<circle cx="${x + 23}" cy="${y + 15.5}" r="6.5" fill="${INK.wood}"/><circle cx="${x + 23}" cy="${y + 15.5}" r="2.6" fill="none" stroke="${INK.dark}" stroke-width="1.5"/>`,

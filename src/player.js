@@ -56,10 +56,10 @@ export function makeCamera(p) {
     }
     const k = 1 - exp(-dt * 14); cam.x = lerp(cam.x, p.x, k); cam.z = lerp(cam.z, p.z, k); cam.y = lerp(cam.y, p.y + CAMERA.height, 1 - exp(-dt * 9));
     const dx = sin(cam.yaw) * cos(cam.pitch), dy = sin(cam.pitch), dz = cos(cam.yaw) * cos(cam.pitch);
-    let clear = CAMERA.distance;
-    for (let d = CAMERA.minDistance; d <= CAMERA.distance; d += 0.55) {
+    const far = cam.indoors ? 6.2 : CAMERA.distance; let clear = far;
+    for (let d = CAMERA.minDistance; d <= far; d += 0.55) {
       const x = cam.x + dx * d, y = cam.y + dy * d, z = cam.z + dz * d;
-      if (solidsNear(x, z).some((o) => !o.off && (hypot(x - o.x, z - o.z) < o.r + 0.15 && y < o.y + o.h) || (!o.off && o.cr && hypot(x - o.x, y - o.cy, z - o.z) < o.cr))) { clear = max(CAMERA.minDistance, d - 0.6); break; }
+      if (solidsNear(x, z).some((o) => !o.off && !o.thin && (hypot(x - o.x, z - o.z) < o.r + 0.15 && y < o.y + o.h) || (!o.off && o.cr && hypot(x - o.x, y - o.cy, z - o.z) < o.cr))) { clear = max(CAMERA.minDistance, d - 0.6); break; }
     }
     cam.dist = lerp(cam.dist, clear, 1 - exp(-dt * (clear < cam.dist ? 9 : 2.2)));
     const x = cam.x + dx * cam.dist, z = cam.z + dz * cam.dist;

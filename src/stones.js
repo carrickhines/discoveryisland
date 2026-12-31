@@ -7,8 +7,8 @@ import { heightAt } from './terrain.js';
 import { solidsNear, addSolid } from './scenery.js';
 
 /** Where each one sleeps. The order in the lessons is the order the light leads you to them. */
-export const HOMES = { 'g-count': [-5.6, 6.4], 'g-more': [-13, 2.6], 'g-ten': [-11, -10.5], 'g-add': [6.4, -13.4], 'g-sub': [-9, 15], 'g-skip': [13.4, -5.4], 'g-tens': [26, 10], 'g-measure': [9.5, 25], 'g-sound': [6, 31], 'g-read': [-30, 3.4],
-  'b-feet': [10.2, 2.6], 'b-area': [-26.5, 16], 'b-mult': [31, -14], 'b-div': [33, 15], 'b-frac': [-7, -31], 'b-angle': [-36, -9], 'b-dec': [23, 30], 'b-volume': [13, -45], 'b-coord': [-9, 47], 'b-word': [-43, 11], 'b-order': [-16, -36] };
+export const HOMES = { 'g-count': [-5.6, 6.4], 'g-more': [-13, 2.6], 'g-ten': [-11, -10.5], 'g-add': [6.4, -13.4], 'g-sub': [-9, 15], 'g-skip': [13.4, -5.4], 'g-tens': [26, 10], 'g-measure': [9.5, 25], 'g-sound': [6, 31], 'g-read': [-30, 3.4], 'g-miss': [-20, 9], 'g-big': [15.5, 6.5], 'g-shape': [-7, 21.5], 'g-clock': [-20, -11], 'g-rhyme': [9.5, -23], 'g-coin': [15, 12.5],
+  'b-feet': [10.2, 2.6], 'b-area': [-26.5, 16], 'b-mult': [31, -14], 'b-div': [33, 15], 'b-frac': [-7, -31], 'b-angle': [-36, -9], 'b-dec': [23, 30], 'b-volume': [13, -45], 'b-coord': [-9, 47], 'b-word': [-43, 11], 'b-order': [-16, -36], 'b-ops': [-38, 1], 'b-neg': [40, 22], 'b-pct': [-20, 38], 'b-mean': [20, 40], 'b-lcm': [43, -26], 'b-ratio': [-5, -44] };
 export const homes = Object.entries(HOMES).map(([id, [x, z]]) => ({ id, x, z }));
 const HANG = { head: 'body', armR: 'body', armL: 'body' }, PARTS = ['body', 'head', 'armR', 'armL', 'legR', 'legL'], CW = 192, CH = 156, COLS = 4;
 
@@ -21,11 +21,13 @@ export function makeStones(scene, cast) {
   const slates = new THREE.InstancedMesh(face, slateSkin, n), eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial(), n * 2), load = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.13, 1, 8).rotateZ(PI / 2), new THREE.MeshLambertMaterial(), n); for (const m of [slates, eyes, load]) { m.frustumCulled = false; scene.add(m); } load.castShadow = true;
   const EYE = { asleep: new THREE.Color('#1b262b'), awake: new THREE.Color('#8ff2ff'), rusty: new THREE.Color('#e0a548'), confused: new THREE.Color('#ffb05a'), happy: new THREE.Color('#d8fcff') };
 
+  // Each mayor only meets the sleeping stones of his own path.
+  let mine = null; const hidden = (st) => st.state === 'asleep' && mine && st.path !== mine;
   const list = SKILLS.map((s, i) => {
     const [x, z] = HOMES[s.id], big = s.path === 'build', scale = big ? 1.12 : 0.9, rig = { root: new THREE.Group() }; for (const p of PARTS) { const o = rig[p] = new THREE.Group(), j = cast[`stone.${p}`].joint, u = HANG[p] ? cast[`stone.${HANG[p]}`].joint : [0, 0, 0]; o.position.set(j[0] - u[0], j[1] - u[1], j[2] - u[2]); (HANG[p] ? rig[HANG[p]] : rig.root).add(o); }
     rig.slate = new THREE.Group(); rig.slate.position.set(0, 0.763 - 0.4, 0.303); rig.slate.rotation.x = -0.1; rig.body.add(rig.slate); rig.eyes = [1, -1].map((k) => { const e = new THREE.Group(); e.position.set(0.08 * k, 1.114 - 1, 0.207); rig.head.add(e); return e; });
     rigs.push(rig); cell.setXY(i, i % COLS, rows - 1 - Math.floor(i / COLS)); tone.set(R.pick(['#ffffff', '#e8ecef', '#f3ead9', '#dfe6e2'])); for (const p of PARTS) meshes[p].setColorAt(i, tone); load.setColorAt(i, tone.set(s.gives === 'wood' ? '#a8764a' : '#8f979f'));
-    addSolid({ x, z, r: 0.62 * scale, h: 1.5, y: heightAt(x, z), kind: 'stone', skill: s.id, get off() { return hypot(st.x - x, st.z - z) > 0.6; } });
+    addSolid({ x, z, r: 0.62 * scale, h: 1.5, y: heightAt(x, z), kind: 'stone', skill: s.id, get off() { return hidden(st) || hypot(st.x - x, st.z - z) > 0.6; } });
     const st = { ...s, i, x, z, home: [x, z], scale, turn: atan2(-x, 8 - z), state: 'asleep', wake: 0, phase: R.range(0, 9), wait: R.range(1, 6), goal: null, carry: 0, moving: false, mood: 0, stuck: 0 }; return st;
   });
 
@@ -42,14 +44,14 @@ export function makeStones(scene, cast) {
     st.stuck += dt * 0.12; st.turn += angleTo(st.turn, atan2(nx - st.x, nz - st.z)) * (1 - exp(-dt * 5)); st.x = nx; st.z = nz; return 1;
   }
 
-  return { list, slate, get: (id) => list.find((s) => s.id === id),
+  return { list, slate, get: (id) => list.find((s) => s.id === id), only(path) { mine = path; }, hidden,
     /** `p` is the player. `busy` is the stone in a lesson, if any. */
     update(dt, time, p, busy, deliver) {
       let k = 0; for (const st of list) {
         const far = hypot(p.x - st.x, p.z - st.z), rig = rigs[st.i], awake = st.state !== 'asleep' && st.state !== 'rusty', t = time + st.phase; let walk = 0; st.d = far; st.mood = max(0, st.mood - dt);
         st.wake = lerp(st.wake, awake || busy === st ? 1 : 0, 1 - exp(-dt * 2.4));
         if (busy === st || (far < 3.6 && st.wake > 0.5)) { st.moving = false; st.turn += angleTo(st.turn, atan2(p.x - st.x, p.z - st.z)) * (1 - exp(-dt * 6)); } else if (awake) walk = work(st, dt, deliver);
-        if (far > 75) continue;
+        if (mine && st.path !== mine) st.d = 999; if (far > 75 || hidden(st)) continue;
         const sl = 1 - st.wake, happy = st.state === 'happy' || (st.mood > 0 && st.joy), sad = st.mood > 0 && !st.joy, hop = happy ? abs(sin(t * 7)) * 0.16 : 0, s = sin(t * 6.4) * walk;
         rig.root.position.set(st.x, heightAt(st.x, st.z) - 0.17 * sl * st.scale + hop + abs(s) * 0.04, st.z); rig.root.rotation.set(0, st.turn, s * 0.06); rig.root.scale.setScalar(st.scale);
         rig.body.rotation.set(0.12 * sl, 0, sad ? sin(t * 16) * 0.05 : 0); rig.head.rotation.set(0.42 * sl + (walk ? 0 : sin(t * 1.3) * 0.04 * st.wake), sad ? sin(t * 9) * 0.35 : sin(t * 0.6) * 0.16 * st.wake, sad ? 0.24 : 0);

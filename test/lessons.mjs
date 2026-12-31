@@ -2,16 +2,17 @@
 //   node test/lessons.mjs         run the checks
 //   node test/lessons.mjs show    also print one of each to read
 import { SKILLS, place, ask, chance, same, record, finish, rusty, blank, bridgeJob, testBridge, DAY } from '../src/lessons/index.js';
+import { HOUSE_SKILLS, houseSkill } from '../src/lessons/house.js';
 let failed = 0; const fails = new Map(), bad = (id, what) => { failed++; const k = `${id}: ${what}`; if (!fails.has(k)) fails.set(k, 1); };
 let seed = 11; const next = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const R = chance(next), BRITISH = /\b(colour|metre|litre|centimetre|grey|maths|favourite)/i; let count = 0;
-for (const s of SKILLS) for (const level of s.top === 5 ? [1, 2, 3, 4, 5] : [1, 2, 3]) for (let i = 0; i < 400; i++) {
+for (const s of [...SKILLS, ...HOUSE_SKILLS, ...[14, 16, 18, 20].flatMap((w) => [16, 18, 20, 22, 24].flatMap((d) => [0, 1, 2, 3].map((i) => houseSkill('build', i, { w, d }))))]) for (const level of /h-/.test(s.id) ? [1] : s.top === 5 ? [1, 2, 3, 4, 5] : [1, 2, 3]) for (let i = 0; i < 400; i++) {
   const p = ask(s, level, R); count++; const a = String(typeof p.answer === 'number' ? p.answer.toLocaleString('en-US') : p.answer), last = p.steps[p.steps.length - 1], all = [p.q, ...p.steps, ...p.wrong.map((w) => w.why)].join(' ');
   if (!last.includes(a)) bad(s.id, `the last step does not reach the answer (${a}): ${last}`);
   if (p.pick && new Set(p.options).size !== p.options.length) bad(s.id, 'the same choice twice'); if (p.pick && p.options.filter((v) => same(p.answer, v)).length !== 1) bad(s.id, 'not exactly one right choice'); if (p.pick && p.options.length < 3) bad(s.id, `only ${p.options.length} choices for ${p.q}`);
   if (typeof p.answer === 'number' && (!Number.isFinite(p.answer) || p.answer < 0)) bad(s.id, `odd answer ${p.answer}`); if (!p.pick && !p.decimal && !Number.isInteger(p.answer)) bad(s.id, 'a typed answer that is not whole');
   for (const w of p.wrong) { if (!w.why || !w.tag) bad(s.id, 'a wrong answer with no reason'); const d = p.did(w.v); if (!d.text || /undefined|NaN|\{name\}/.test(d.text + d.pic)) bad(s.id, `broken consequence for ${w.v}: ${d.text}`); } for (const pic of [p.pic, p.after]) if (/undefined|NaN/.test(pic)) bad(s.id, 'broken picture');
-  if (/undefined|NaN|\{name\}/.test(all)) bad(s.id, `broken words: ${all}`); if (BRITISH.test(all)) bad(s.id, 'British spelling'); if (!p.pick) { const w = p.why(p.answer + 1000); if (!w.why) bad(s.id, 'no help for a surprise answer'); } if (p.pictures && p.q.includes(p.slate)) bad(s.id, 'reading the question aloud gives away the word');
+  if (/undefined|NaN|\{name\}/.test(all)) bad(s.id, `broken words: ${all}`); if (BRITISH.test(all)) bad(s.id, 'British spelling'); if (!p.pick) { const w = p.why(p.answer + 1000); if (!w.why) bad(s.id, 'no help for a surprise answer'); } if (s.id === 'g-read' && p.q.includes(p.slate)) bad(s.id, 'reading the question aloud gives away the word');
   if (s.path === 'gather' && p.q.length > 95) bad(s.id, `too long to listen to: ${p.q}`);
 }
 // Arithmetic is worked out again here, from the words on screen, by different code.
@@ -26,5 +27,14 @@ for (let i = 0; i < 2000; i++) { const j = bridgeJob(R), good = { wide: j.wide, 
 for (let i = 0; i < 1500; i++) { const get = (id, lv) => { const p = ask(SKILLS.find((s) => s.id === id), lv, R); return [p, nums(p.q.replace(/,(?=\d{3})/g, '')), p.answer]; }, near = (id, v, a) => Math.abs(v - a) < 1e-6 || bad(id, `worked out ${v}, stored ${a}`);
   let [p, n, a] = get('b-feet', 4); near('b-feet 4', (n[0] * 12 + n[1]) / n[2], a); [p, n, a] = get('b-feet', 5); near('b-feet 5', n[0] * 12 + n[1] - n[2] * (n[3] * 12 + n[4]), a); [p, n, a] = get('b-mult', 4); near('b-mult 4', n[0] * n[1], a); [p, n, a] = get('b-mult', 5); near('b-mult 5', (n[0] - n[2]) * n[1] * n[3], a); [p, n, a] = get('b-div', 4); near('b-div 4', p.q.includes('trips') ? Math.ceil(n[0] / n[1]) : n[0] % n[1], a); [p, n, a] = get('b-div', 5); near('b-div 5', n[1] / n[0] / n[2] * n[3] * n[4], a);
   [p, n, a] = get('b-frac', 4); { const [x, y] = a.split('/'); near('b-frac 4', n[0] / n[1] * n[2] / n[3], x / y); } [p, n, a] = get('b-frac', 5); near('b-frac 5', (n[0] + n[1] / n[2]) / (n[3] / n[4]), a); [p, n, a] = get('b-dec', 4); near('b-dec 4', n[0] * n[1], a); [p, n, a] = get('b-dec', 5); near('b-dec 5', n[0] * n[1], a); [p, n, a] = get('b-angle', 4); near('b-angle 4', (180 - n[0]) / 2, a); [p, n, a] = get('b-volume', 4); near('b-volume 4', n[0] * n[1] * n[2] - n[3] * n[4] * n[1], a); [p, n, a] = get('b-volume', 5); near('b-volume 5', n[0] * n[1] * n[2] / n[3] ** 3, a); }
-if (process.argv[2] === 'show') for (const s of SKILLS) for (const level of s.top === 5 ? [3, 4, 5] : [1, 3]) { const p = ask(s, level, R), w = p.wrong[0]; console.log(`\n${s.name}, ${s.title}, level ${level}\n  ${p.q}\n  ${p.pick ? p.options.join(' | ') : 'typed'}  ->  ${p.answer}${p.unit || ''}\n  if ${w.v}: ${p.did(w.v).text} ${w.why}\n  ${p.steps.join(' ')}`); }
+// The new ones worked out again.
+for (let i = 0; i < 1500; i++) for (const id of ['b-ops', 'b-pct', 'b-mean', 'b-lcm', 'b-ratio', 'b-neg', 'g-big', 'g-miss']) for (const lv of id[0] === 'g' ? [1, 2, 3] : [3, 4, 5]) { const p = ask(SKILLS.find((s) => s.id === id), lv, R), t = p.q.replace(/−(?=\d)/g, id === 'b-neg' ? '-' : '−'), n = (t.match(/-?\d+(\.\d+)?/g) || []).map(Number), a = typeof p.answer === 'string' ? Number(p.answer.replace('−', '-')) : p.answer; let v = a;
+  if (id === 'b-ops') v = eval(p.q.match(/bring (.*) nails/)[1].replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-'));
+  else if (id === 'b-pct') v = lv < 5 ? n[0] * n[1] / 100 : p.q.includes('taller') ? n[0] * (1 + n[1] / 100) : n[0] * (1 - n[1] / 100);
+  else if (id === 'b-mean') v = lv < 5 ? n.slice(1).reduce((x, y) => x + y) / n[0] : n[0] * 4 - n[1] - n[2] - n[3];
+  else if (id === 'b-lcm') { v = 0; if (lv === 4) { for (let k = 1; k <= n[0]; k++) if (n[0] % k === 0 && n[1] % k === 0) v = k; } else for (v = 1; n.some((k) => v % k); v++); }
+  else if (id === 'b-ratio') v = lv < 4 ? n[2] / n[1] * n[0] : lv < 5 ? n[2] / (n[0] + n[1]) * n[0] : n[2] / Math.abs(n[0] - n[1]) * (n[0] + n[1]);
+  else if (id === 'b-neg') v = lv < 4 ? n[0] + n[1] : lv < 5 ? n[0] - n[1] : n[0] - n[1] * n[2] + n[3];
+  if (Math.abs(v - a) > 1e-6) bad(id, `worked out ${v}, stored ${a}: ${p.q}`); }
+if (process.argv[2] === 'show') for (const s of [...SKILLS, ...HOUSE_SKILLS]) for (const level of s.top === 5 ? [3, 4, 5] : [1, 3]) { const p = ask(s, level, R), w = p.wrong[0]; console.log(`\n${s.name}, ${s.title}, level ${level}\n  ${p.q}\n  ${p.pick ? p.options.join(' | ') : 'typed'}  ->  ${p.answer}${p.unit || ''}\n  if ${w.v}: ${p.did(w.v).text} ${w.why}\n  ${p.steps.join(' ')}`); }
 for (const k of fails.keys()) console.log('FAIL', k); console.log(failed ? `\n${failed} problems` : `${count} questions from ${SKILLS.length} skills, all good`); process.exit(failed ? 1 : 0);

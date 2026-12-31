@@ -23,6 +23,10 @@ This repo is public. Keep names, ages, school details and test scores out of it.
 - **US spelling and units first,** metric beside them.
 - **Original names and art.** Do not copy items, characters or looks from other games.
 - **No build step, no outside requests.** Three.js (r187) is copied into `vendor/`.
+- **Paths stay apart.** A mayor never gets a question from the other path, not even
+  on shared jobs. `stones.only()` hides the other path's sleeping stones.
+- **Always one clear next step,** spoken for the Gatherer. New features need a goal
+  in `goals.js`.
 
 ## Look
 
@@ -53,8 +57,11 @@ included. Sharpness drops before frame rate does (`measure()` in `main.js`).
 | `src/sky.js` | Time of day, light, clouds, glowing halos |
 | `src/people.js` | The two mayors, from the sculpted parts |
 | `src/stones.js` | The stonefolk: where they sleep, how they wake and work |
-| `src/lessons/` | Every lesson. No 3D in here. `gatherer.js` and `builder.js` hold the skills, `harder.js` the Builder's levels 4 and 5, `draw.js` the pictures, `index.js` levels, review dates and the bridge |
+| `src/lessons/` | Every lesson. No 3D in here. `gatherer.js` and `builder.js` hold the skills, `harder.js` the Builder's levels 4 and 5, `more.js` later skills for both, `house.js` the building questions, `draw.js` the pictures, `index.js` levels, review dates and the bridge |
 | `src/teach.js` | The lesson panel, village plans, bridge and parent page |
+| `src/goals.js` | The one next thing to do. Never returns nothing, never sends a mayor to the other path |
+| `src/houses.js` | House plots, the four building steps, walking in, the bed |
+| `src/piles.js` | The stockpile: one real log or stone for each one owned, ten to a layer |
 | `src/voice.js` | Reading aloud and sounds |
 | `tools/sculpt.mjs` | Makes `models/cast.bin`. Run it after changing a shape, never edit the .bin |
 | `src/player.js` | Movement, collisions, camera |
@@ -69,9 +76,9 @@ The island grows from a fixed seed, so both iPads get the same trees. Never use
 
 1. **Walk the island.** Built. Done when it runs smoothly on both iPads.
 2. **Share the island.** Next. Firebase sign-in, two mayors who see each other, one shared woodpile. First tap wins.
-3. **Teach the villagers.** Built: 21 skills on two paths, three to five levels each. Builders start at 3 (`place()`).
+3. **Teach the villagers.** Built: 33 skills on two paths, three to five levels each. Builders start at 3 (`place()`).
 4. **Build the first bridge.** Built, for one iPad. Sharing the job needs step 2.
-5. **Survive.** Farming, homes, nights. Hand work is slow, taught villagers are fast.
+5. **Survive.** Houses and sleep are built. Next: farming, food, nights that matter. Hand work is slow, taught villagers are fast.
 6. **Bring in the questions** from Learning Games, with explanations and the missing grade 4 and 5 topics.
 7. **Outer islands.** Monsters, trained guards, mining, crafting, boats.
 8. **Carry over the rest** of Learning Games.
