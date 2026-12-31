@@ -33,10 +33,18 @@ button:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 #more { width: 52px; padding: 0; font-size: 24px; background: #1f2c33d9; }
 #stock { display: flex; align-items: flex-start; gap: 8px; font-variant-numeric: tabular-nums; }
 #stock > span { display: flex; align-items: center; gap: 7px; background: #1f2c33d9; border-radius: 14px; padding: 0 14px; min-height: 48px; font-size: 21px; }
+#stock .col { flex-direction: column; align-items: flex-start; background: none; padding: 0; gap: 5px; }
+#stock .col > span { display: flex; align-items: center; gap: 7px; background: #1f2c33d9; border-radius: 14px; padding: 0 14px; min-height: 48px; }
+#stock #gems { min-height: 34px; gap: 12px; font-size: 17px; }
+#stock #gems[hidden] { display: none; }
+.gem { display: flex; align-items: center; gap: 6px; }
+.gem::before { content: ''; width: 11px; height: 14px; background: var(--c); clip-path: polygon(50% 0, 100% 35%, 72% 100%, 28% 100%, 0 35%); }
+.pips.big { justify-content: center; gap: 14px; padding: 18px 0; }
+.pips.big i { width: 30px; height: 30px; }
 #stock .res { flex-wrap: wrap; width: 132px; padding-bottom: 7px; row-gap: 0; }
 #stock .res b { line-height: 48px; margin-bottom: -7px; }
 #stock i { display: block; flex: none; }
-#stock > span > i { width: 18px; height: 18px; border-radius: 5px; }
+#stock .col i, #stock > span > i { width: 18px; height: 18px; border-radius: 5px; }
 #stock i.wood { background: #dba468; box-shadow: inset 0 -6px 0 #a86f3f; }
 #stock i.stone { background: #a9b8c1; box-shadow: inset 0 -6px 0 #7b8a93; }
 #stock i.rune { background: var(--glow); border-radius: 3px; transform: rotate(45deg) scale(.75); box-shadow: 0 0 10px var(--glow); }

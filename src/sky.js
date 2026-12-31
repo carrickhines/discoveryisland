@@ -13,6 +13,7 @@ const MOODS = {
 };
 const TIMES = [[0, 'day'], [0.42, 'day'], [0.5, 'dusk'], [0.56, 'dusk'], [0.64, 'night'], [0.88, 'night'], [0.95, 'dusk'], [1, 'day']];
 
+const GLOOM = C('#070912'), FAR = C('#ffffff'), CAVE_UP = C('#7f8fc4'), CAVE_DIM = C('#5f6da6');
 export function buildSky(scene) {
   const now = { ...MOODS.dusk, haze: C('#fff'), high: C('#fff'), sun: C('#fff'), up: C('#fff'), down: C('#fff'), sea: C('#fff'), dir: new THREE.Vector3() };
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(); scene.add(hemi, sun, sun.target); scene.fog = new THREE.Fog(now.haze, 110, 1150);
@@ -49,12 +50,14 @@ export function buildSky(scene) {
   mix(0.5);
   return { sun, now, haze: now.haze, sea: now.sea,
     /** `clock` runs 0 to 1 over a day. `extra` is a list of [x, y, z, strength, blue?] halos. */
-    update(clock, time, eye, x, z, extra = []) {
+    update(clock, time, eye, x, z, extra = [], cave = null) {
       mix(clock % 1); hemi.color.copy(now.up); hemi.groundColor.copy(now.down); hemi.intensity = now.fill; sun.color.copy(now.sun); sun.intensity = now.power; uniforms.stars.value = now.stars; cloudSkin.color.copy(now.sun); cloudSkin.emissive.copy(now.haze); farSkin.emissive.copy(now.haze);
+      if (cave) { now.haze.copy(GLOOM); hemi.color.copy(cave.lit ? CAVE_UP : CAVE_DIM); hemi.groundColor.copy(GLOOM); hemi.intensity = 1.5; sun.intensity = 0; } scene.fog.color.copy(cave ? GLOOM : FAR); scene.fog.near = cave ? 9 : 110; scene.fog.far = cave ? (cave.lit ? 40 : 30) : 1150; dome.visible = clouds.visible = !cave;
       dome.position.set(eye.x, 0, eye.z); clouds.rotation.y = time * 0.0016;
       let n = 0; const put = (px, py, pz, s, c) => { if (n >= MAX) return; hp[n * 3] = px; hp[n * 3 + 1] = py; hp[n * 3 + 2] = pz; hc[n * 3] = c.r * s; hc[n * 3 + 1] = c.g * s; hc[n * 3 + 2] = c.b * s; n++; };
-      const flick = 1 + 0.06 * sin(time * 11) + 0.04 * sin(time * 23); for (const l of LAMPS) if (hypot(l[0] - x, l[2] - z) < 170) put(l[0], l[1], l[2], l[3] * 0.5 * now.glow * flick, warm); for (const e of extra) put(e[0], e[1], e[2], e[3], e[4] ? blue : warm);
+      const flick = 1 + 0.06 * sin(time * 11) + 0.04 * sin(time * 23); if (!cave) for (const l of LAMPS) if (hypot(l[0] - x, l[2] - z) < 170) put(l[0], l[1], l[2], l[3] * 0.5 * now.glow * flick, warm); for (const e of extra) put(e[0], e[1], e[2], e[3], e[4]?.isColor ? e[4] : e[4] ? blue : warm);
       halo.setDrawRange(0, n); halo.attributes.position.needsUpdate = halo.attributes.color.needsUpdate = true;
+      if (cave) { const near = cave.lights.slice().sort((a, b) => hypot(a[0] - x, a[2] - z) - hypot(b[0] - x, b[2] - z)); real.forEach((l, i) => { const s = i ? near[i - 1] : [x, eye.y > 0 ? cave.y + 2.9 : 0, z, cave.lit ? 1.7 : 0.6, 'warm']; if (!s) { l.intensity = 0; return; } l.position.set(s[0], s[1] + 0.3, s[2]); l.color.copy(s[4].isColor ? s[4] : s[4] === 'blue' ? blue : warm); l.intensity = 15 * s[3] * flick; }); return; } for (const l of real) l.color.copy(warm);
       const close = LAMPS.filter((l) => hypot(l[0] - x, l[2] - z) < 40).sort((a, b) => hypot(a[0] - x, a[2] - z) - hypot(b[0] - x, b[2] - z)); real.forEach((l, i) => { const s = close[i]; if (s) { l.position.set(s[0], s[1] + 0.25, s[2]); l.intensity = 15 * s[3] * now.glow * flick * smooth(40, 26, hypot(s[0] - x, s[2] - z)); } else l.intensity = 0; });
     } };
 }

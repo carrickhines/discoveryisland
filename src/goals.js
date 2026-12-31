@@ -2,6 +2,8 @@
 import { PATHS, TOP, rusty } from './lessons/index.js';
 import { STAGES } from './lessons/house.js';
 import { PLOTS } from './houses.js';
+import { TOOLS, GEMS, DOOR, doorRunes } from './lessons/cave.js';
+import { NODES, MOUTH, BENCH, SPOTS } from './cave.js';
 
 export const PROJECTS = { lamps: { name: 'Lamps along the shore road', about: 'Light the way to the Broken Bridge.', wood: 14, stone: 10 }, hall: { name: 'The Long Hall', about: 'A big house where every stone can shelter.', wood: 36, stone: 36 } };
 export const canPay = (stock, p) => stock.wood >= p.wood && stock.stone >= p.stone;
@@ -10,6 +12,14 @@ export const homeOf = (save, who) => { const mine = Object.entries(save.houses).
 export function nextGoal({ save, who, now, night, stones, bridge }) {
   const kid = save.kids[who], path = kid.path, list = PATHS[path].skills, rec = (s) => kid.skills[s.id], learned = list.filter((s) => rec(s)?.learned).length, asleep = list.find((s) => !rec(s)?.learned), stock = save.stock, home = homeOf(save, who);
   const spot = (id) => PLOTS.find((p) => p.id === id), stone = (s, label, say, kind = 'teach') => { const st = stones.get(s.id); return { key: `${kind}-${s.id}-${rec(s)?.tries || 0}`, kind, icon: kind === 'wake' ? '✦' : '★', id: s.id, x: st.x, z: st.z, name: label, say }; };
+  const tools = save.tools[who] || {}, day = save.day || 1, bench = (t) => ({ key: `tool-${t.id}`, kind: 'tool', icon: '⚒', id: t.id, x: BENCH.x, z: BENCH.z + 1.5, name: `Make ${t.a}`, say: `You can make ${t.a}! Follow the lights to the workbench.` });
+  const make = TOOLS.find((t) => !t.gems && !tools[t.id]); if (make && (learned >= make.after || !asleep) && canPay(stock, make)) return bench(make);
+  if (tools.pick && !save.opened.cave) return { key: 'cave-in', kind: 'cave', icon: '⛏', id: 'cave', x: MOUTH.x, z: MOUTH.z, name: 'Break into the cave', say: 'There is a cave behind the cracked rock. Go and break it with your pickaxe!' };
+  if (tools.pick && save.opened.cave && !night) {
+    const strong = TOOLS.find((t) => t.gems && tools[t.needs] && !tools[t.id] && (save.gems[t.gems[0]] || 0) >= t.gems[1]); if (strong) return bench(strong);
+    if (tools.lantern && !save.opened.rune && doorRunes(kid, list) >= DOOR[path].need) return { key: 'rune-door', kind: 'door', icon: '✦', id: 'door', cave: 1, x: SPOTS.door[0], z: SPOTS.door[1], name: 'Open the rune door', say: 'All your runes are lit! Go to the rune door, deep in the cave.' };
+    if ((save.dug[who]?.day || 0) !== day || save.dug[who].n < 3) { const free = NODES.filter((n) => (save.mined[n.id] || 0) < day && (!n.deep || tools.lantern) && (!n.heart || save.opened.rune)), n = free.find((m) => m.heart) || (tools.lantern && !save.dug[who]?.deep && free.find((m) => m.deep)) || free[0]; if (n) return { key: `mine-${n.id}-${day}`, kind: 'mine', icon: '⛏', id: n.id, cave: 1, x: n.x, z: n.z, name: n.kind === 'geode' ? 'Crack a geode' : `Mine ${GEMS[n.kind].name}`, say: n.kind === 'geode' ? 'There is a geode in the cave. Crack it open!' : `Go into the cave and mine some ${GEMS[n.kind].name}.` }; }
+  }
   if (home) { const [id, h] = home, p = spot(id);
     if (h.stage < 4) { const s = STAGES[h.stage]; if (canPay(stock, s) && (learned >= 2 + h.stage || !asleep)) return { key: `house-${id}-${h.stage}`, kind: 'house', icon: '⌂', id, x: p.front.x, z: p.front.z, name: `Build ${s.name}`, say: `Follow the lights to your house. It is time to build ${s.name}.` }; }
     else if (!save.slept[who] || night) return { key: `bed-${save.slept[who] || 0}`, kind: 'bed', icon: '☾', id, x: p.x, z: p.z, name: 'Go to bed', say: night ? 'It is dark. Go to your house and go to bed.' : 'Your house is ready. Walk in and try the bed.' };

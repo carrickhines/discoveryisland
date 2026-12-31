@@ -1,6 +1,7 @@
 // The lesson panel. A mayor teaches, the stone tries it, and the result is shown and explained.
 import { PATHS, SKILLS, TOP, place, ask, chance, same, record, finish, blank, rusty, bridgeJob, testBridge } from './lessons/index.js';
 import { STAGES, HOUSE_SKILLS, houseSkill, front } from './lessons/house.js';
+import { TOOLS, GEMS, CAVE_SKILLS, caveSkill, DOOR, doorRunes } from './lessons/cave.js';
 import { WALLS, ROOFS } from './houses.js';
 import { PROJECTS, canPay } from './goals.js';
 import * as D from './lessons/draw.js';
@@ -9,7 +10,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const frac = (s) => esc(s).replace(/(\d+)\/(\d+)/g, '<span class="frac"><i>$1</i><i>$2</i></span>');
 const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onGift, onPay, voice, onChange, onLearned, onBuilt, onClose }) {
+export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onGift, onPay, onTool, voice, onChange, onLearned, onBuilt, onClose }) {
   const R = chance(); let st = null, rec = null, q = null, hits = 0, missed = 0, recent = [], typed = '', stage = '', aloud = false, job = null;
   const say = (t, force) => { if (aloud || force) voice.say(t); };
   const draw = (html, stageName) => { stage = stageName; el.innerHTML = html; el.scrollTop = 0; el.hidden = false; };
@@ -42,7 +43,7 @@ export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onG
   function answer(v) {
     const ok = same(q.answer, v), w = ok ? null : q.why(v); record(rec, ok, w?.tag, st.top || TOP); rec.at = Date.now(); onChange(); st.joy = ok; st.mood = ok ? 1.6 : 3; voice.play(ok ? 'right' : 'wrong');
     if (ok) { hits++; const a = `${typeof v === 'number' ? v.toLocaleString('en-US') : v}${q.unit || ''}`; slate(st, a.length < 9 ? a : 'Yes!', true);
-      draw(`${head(st.name, sub(), pips())}<div class="pic">${q.after}</div><p class="q good">${frac(praise(a))}</p><button class="go" id="next">${hits >= need() ? (job ? `Build ${STAGES[job.stage].name}` : save.awake[st.id] ? 'Finish' : 'Wake the stone') : 'Next'}</button>`, 'right'); on('.close', close); on('#next', () => (hits < need() ? next() : job ? raised() : learned())); say(hits >= need() ? 'Just right!' : 'Just right! Next.'); }
+      draw(`${head(st.name, sub(), pips())}<div class="pic">${q.after}</div><p class="q good">${frac(praise(a))}</p><button class="go" id="next">${hits >= need() ? (job ? job.label : save.awake[st.id] ? 'Finish' : 'Wake the stone') : 'Next'}</button>`, 'right'); on('.close', close); on('#next', () => (hits < need() ? next() : job ? job.done() : learned())); say(hits >= need() ? 'Just right!' : 'Just right! Next.'); }
     else { missed++; const d = q.did(v); slate(st, '?', true); draw(`${head(st.name, 'What happened', pips())}<div class="pic">${d.pic}</div><p class="q bad">${frac(d.text)}</p><button class="go" id="why">Find out why</button>`, 'happened'); on('.close', close); on('#why', () => explain(w)); say(d.text); }
   }
   const praise = (a) => (q.long ? `Just right. ${st.name} understood.` : `Just right: ${a}. ${st.name} did it.`);
@@ -71,12 +72,32 @@ export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onG
   }
   /** One question about the house, then a few from stones already awake, the ones not seen for longest first. */
   function raise(plot) {
-    const k = kid(), h = save.houses[plot], own = PATHS[k.path].skills.filter((s) => k.skills[s.id]?.learned).map((s) => ({ ...s, path: k.path })), now = Date.now(), worn = R.shuffle(own).sort((a, b) => (rusty(k.skills[b.id], now) - rusty(k.skills[a.id], now)) || ((k.skills[a.id].at || 0) - (k.skills[b.id].at || 0)));
-    job = { plot, stage: h.stage, list: [houseSkill(k.path, h.stage, h), ...worn.slice(0, k.path === 'build' ? 3 : 1)] }; hits = 0; missed = 0; recent = []; next();
+    const h = save.houses[plot]; startJob(houseSkill(kid().path, h.stage, h), 3, 1, `Build ${STAGES[h.stage].name}`, () => raised(plot));
   }
-  function raised() {
-    const { plot, stage: i } = job, h = save.houses[plot], s = STAGES[i]; save.stock.wood -= s.wood; save.stock.stone -= s.stone; h.stage = i + 1; job = null; st = null; onPay(plot, s); onHouse(plot, h.stage); onChange(); voice.play('rune'); const done = h.stage > 3, tip = done ? 'Walk inside. You can sleep in the bed.' : '';
+  function startJob(first, hard, easy, label, done) {
+    aloud = PATHS[kid().path].aloud; const k = kid(), own = PATHS[k.path].skills.filter((s) => k.skills[s.id]?.learned).map((s) => ({ ...s, path: k.path })), now = Date.now(), worn = R.shuffle(own).sort((a, b) => (rusty(k.skills[b.id], now) - rusty(k.skills[a.id], now)) || ((k.skills[a.id].at || 0) - (k.skills[b.id].at || 0)));
+    job = { label, done, list: [first, ...worn.slice(0, k.path === 'build' ? hard : easy)] }; hits = 0; missed = 0; recent = []; next();
+  }
+  function raised(plot) {
+    const h = save.houses[plot], i = h.stage, s = STAGES[i]; save.stock.wood -= s.wood; save.stock.stone -= s.stone; h.stage = i + 1; job = null; st = null; onPay(plot, s); onHouse(plot, h.stage); onChange(); voice.play('rune'); const done = h.stage > 3, tip = done ? 'Walk inside. You can sleep in the bed.' : '';
     draw(`${head('Your house', done ? 'Finished!' : `Step ${i + 1} of 4 done`)}<div class="pic">${front(WALLS[h.wall], ROOFS[h.roof])}</div><p class="q good">${esc(s.done)}</p>${tip ? `<p class="note">${tip}</p>` : ''}<button class="go" id="done">Next: ${esc(nextName())}</button>`, 'house-up'); on('.close', close); on('#done', close); say(`${s.done} ${tip} Next: ${nextName()}.`);
+  }
+
+  /* ---------- the workbench, geodes and the rune door ---------- */
+  const afford = (t) => (t.gems ? (save.gems[t.gems[0]] || 0) >= t.gems[1] : canPay(save.stock, t)), price = (t) => (t.gems ? `${t.gems[1]} ${GEMS[t.gems[0]].name}` : [t.wood && `${t.wood} wood`, t.stone && `${t.stone} stone`].filter(Boolean).join(', '));
+  function bench() {
+    st = null; job = null; aloud = PATHS[kid().path].aloud; const mine = save.tools[who()] ||= {}, know = PATHS[kid().path].skills.filter((s) => kid().skills[s.id]?.learned).length, open = (t) => (t.needs ? mine[t.needs] : know >= t.after);
+    draw(`${head('The workbench', 'Make tools')}<ul class="plans">${TOOLS.filter((t) => !t.needs || mine[t.needs]).map((t) => `<li class="${mine[t.id] ? 'done' : open(t) ? '' : 'later'}"><div><b>${t.name}</b><span>${mine[t.id] ? 'Yours' : t.about}</span>${mine[t.id] ? '' : `<span class="cost">${open(t) ? price(t) : `Wake ${t.after - know} more ${t.after - know === 1 ? 'stone' : 'stones'} first`}</span>`}</div>${mine[t.id] || !open(t) ? '' : `<button data-tool="${t.id}" ${afford(t) ? '' : 'disabled'}>Make</button>`}</li>`).join('')}</ul>`, 'bench');
+    on('.close', close); on('[data-tool]', (b) => { const t = TOOLS.find((x) => x.id === b.dataset.tool); startJob(caveSkill(kid().path, t.id), 2, 1, `Make ${t.a}`, () => made(t)); }); say('This is the workbench. You can make tools here.');
+  }
+  function made(t) {
+    if (t.gems) save.gems[t.gems[0]] -= t.gems[1]; else { save.stock.wood -= t.wood; save.stock.stone -= t.stone; onPay('bench', t); } (save.tools[who()] ||= {})[t.id] = 1; job = null; st = null; onTool(t.id); onChange(); voice.play('rune');
+    draw(`${head('The workbench', 'Made it!')}<div class="pic">${D.big('✦', { size: 72, fill: D.INK.brass })}</div><p class="q good">You made ${t.a}!</p><p class="note">${t.about}</p><button class="go" id="done">Next: ${esc(nextName())}</button>`, 'made'); on('.close', close); on('#done', close); say(`You made ${t.a}! ${t.about} Next: ${nextName()}.`);
+  }
+  function geode(give) { startJob(caveSkill(kid().path, 'geode'), 1, 1, 'Crack it open', () => { job = null; st = null; const got = give(); onChange(); voice.play('rune'); draw(`${head('The geode', 'It cracked open!')}<div class="pic">${D.big('✦ ✦ ✦', { size: 60, fill: D.INK.glow })}</div><p class="q good">You got ${esc(got)}!</p><button class="go" id="done">Next: ${esc(nextName())}</button>`, 'cracked'); on('.close', close); on('#done', close); say(`You got ${got}!`); }); }
+  function runeDoor(open) {
+    st = null; job = null; aloud = PATHS[kid().path].aloud; const d = DOOR[kid().path], n = Math.min(d.need, doorRunes(kid(), PATHS[kid().path].skills)), ok = n >= d.need, tip = ok ? 'Every rune is lit. Push!' : `Each stone you teach to level ${d.level} lights a rune. ${d.need - n} to go.`;
+    draw(`${head('The rune door', `${n} of ${d.need} runes lit`)}<div class="pips big">${Array.from({ length: d.need }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div><p class="q">${tip}</p><p class="note">Something blue is humming on the other side.</p><button class="go" id="done">${ok ? 'Push the door' : 'Not yet'}</button>`, 'door'); on('.close', close); on('#done', () => { close(); if (ok) open(); }); say(tip);
   }
 
   /* ---------- building plans ---------- */
@@ -117,9 +138,9 @@ export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onG
 
   /* ---------- for parents ---------- */
   function report() {
-    st = null; aloud = false; const names = { blue: 'Blue mayor', red: 'Red mayor' }, now = Date.now(), body = Object.entries(save.kids).filter(([k]) => names[k]).map(([k, v]) => { const rows = [...SKILLS, ...HOUSE_SKILLS].filter((s) => v.skills[s.id]?.tries).map((s) => { const r = v.skills[s.id], miss = Object.entries(r.misses).sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${s.title}</td><td>${s.area === 'House' ? 'Building' : `${r.level} of ${s.top || TOP}`}</td><td>${r.right} of ${r.tries}</td></tr>${miss ? `<tr class="miss"><td colspan="3">Most common slip: ${esc(miss[0])} (${miss[1]})${rusty(r, now) ? '. Due for review' : ''}</td></tr>` : ''}`; }).join(''); return `<h3>${names[k]}, ${PATHS[v.path].label}</h3>${rows ? `<table><thead><tr><th>Skill</th><th>Level</th><th>Right</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">No lessons yet.</p>'}`; }).join('');
+    st = null; aloud = false; const names = { blue: 'Blue mayor', red: 'Red mayor' }, now = Date.now(), body = Object.entries(save.kids).filter(([k]) => names[k]).map(([k, v]) => { const rows = [...SKILLS, ...HOUSE_SKILLS, ...CAVE_SKILLS].filter((s) => v.skills[s.id]?.tries).map((s) => { const r = v.skills[s.id], miss = Object.entries(r.misses).sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${s.title}</td><td>${s.area === 'House' ? 'Building' : `${r.level} of ${s.top || TOP}`}</td><td>${r.right} of ${r.tries}</td></tr>${miss ? `<tr class="miss"><td colspan="3">Most common slip: ${esc(miss[0])} (${miss[1]})${rusty(r, now) ? '. Due for review' : ''}</td></tr>` : ''}`; }).join(''); return `<h3>${names[k]}, ${PATHS[v.path].label}</h3>${rows ? `<table><thead><tr><th>Skill</th><th>Level</th><th>Right</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">No lessons yet.</p>'}`; }).join('');
     draw(`${head('For parents', 'What each mayor has practiced on this iPad')}${body}<p class="note">Every question counts once, on the first try. Each mayor only gets questions from his own path. Gatherer moves up a level after three right in a row. Builder starts at level 3 and moves up faster. Two misses in a row moves either one down.</p>`, 'report'); on('.close', close);
   }
   addEventListener('keydown', (e) => { if (!stage) return; if (e.key === 'Escape') return close(); if (stage === 'question' && q && !q.pick) { if (/^[0-9.]$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('⌫'); else if (e.key === 'Enter') submit(); } });
-  return { open, plans, bridge, house, report, close, slateFor, get busy() { return !!stage; }, get stone() { return job ? null : st; }, get job() { return job; }, get question() { return q; }, get stage() { return stage; } };
+  return { open, plans, bridge, house, bench, geode, runeDoor, report, close, slateFor, get busy() { return !!stage; }, get stone() { return job ? null : st; }, get job() { return job; }, get question() { return q; }, get stage() { return stage; } };
 }

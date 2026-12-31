@@ -52,7 +52,7 @@ export function makeCamera(p) {
     cam.yaw -= input.lookX * 0.0052; cam.pitch = clamp(cam.pitch + input.lookY * 0.004, -0.12, 1.25);
     if (!input.looking) {                                              // drift round behind him, so one thumb is enough
       cam.yaw -= input.x * dt * 1.15 * (input.y > -0.5 ? 1 : 0.3);
-      cam.pitch = lerp(cam.pitch, CAMERA.pitch, (1 - exp(-dt * 0.7)) * p.pace);
+      cam.pitch = lerp(cam.pitch, cam.tilt ?? CAMERA.pitch, (1 - exp(-dt * 0.7)) * p.pace);
     }
     const k = 1 - exp(-dt * 14); cam.x = lerp(cam.x, p.x, k); cam.z = lerp(cam.z, p.z, k); cam.y = lerp(cam.y, p.y + CAMERA.height, 1 - exp(-dt * 9));
     const dx = sin(cam.yaw) * cos(cam.pitch), dy = sin(cam.pitch), dz = cos(cam.yaw) * cos(cam.pitch);

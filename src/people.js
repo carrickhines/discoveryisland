@@ -21,7 +21,10 @@ export function makeMayor(cast, who, scale) {
   for (const n of ['body', 'legR', 'legL', 'head', 'armR', 'armL', 'foreR', 'foreL', 'shinR', 'shinL']) { const o = g[n] = new THREE.Group(), m = new THREE.Mesh(cast[`${who}.${n}`].geometry, paint), up = HANG[n], j = joint(n), k = up ? joint(up) : [0, 0, 0]; m.castShadow = m.receiveShadow = true; o.add(m); o.position.set(j[0] - k[0], j[1] - k[1], j[2] - k[2]); (up ? g[up] : root).add(o); }
   let lamp = null; if (cast[`${who}.lantern`]) { lamp = new THREE.Group(); const m = new THREE.Mesh(cast[`${who}.lantern`].geometry, paint), f = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffd592' })); m.geometry.computeBoundingBox(); m.position.y = 0.03 - m.geometry.boundingBox.max.y; m.castShadow = true; f.position.y = -0.165; f.scale.y = 1.7; lamp.add(m, f); root.add(lamp); }
   const hand = new THREE.Vector3(); let step = 0, swing = 0, chop = 0, tall = 0;
+  let held = null; const grip = new THREE.Group(); grip.position.set(0, -0.27, 0.02); g.foreL.add(grip);
   return { root, lamp, hit() { chop = 1; },
+    /** Put a tool in his free hand, or take it away. */
+    hold(mesh) { if (mesh === held) return; if (held) grip.remove(held); held = mesh; if (mesh) grip.add(mesh); },
     /** `pace` runs from 0, standing, to 1, full speed. `air` is true mid-jump. `teach` is true in a lesson. */
     update(dt, time, pace, air, teach) {
       if (pace > 0.02) step += dt * (3.4 + pace * 6.4); swing = lerp(swing, pace, 1 - exp(-dt * 10)); chop = max(0, chop - dt * 3.2); tall = lerp(tall, teach ? 1 : 0, 1 - exp(-dt * 5));

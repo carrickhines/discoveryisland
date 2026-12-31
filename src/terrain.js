@@ -16,6 +16,7 @@ export const PLACES = {
   lookout: { x: -30, z: -196, r: 20, name: 'Lookout Peak' },
   glider: { x: -196, z: 64, r: 20, name: 'the Unfinished Glider' },
 };
+PLACES.cave = { x: 34, z: 36, r: 11, name: 'the Humming Cave' };
 PLACES.islet = { x: 373, z: 6, r: 11, name: 'the First New Shore' };
 export const RING = { x: 27, z: -58, r: 12 };
 export const VILLAGE = { x: 0, z: 0, r: 30 };

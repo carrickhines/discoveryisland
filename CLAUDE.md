@@ -27,6 +27,8 @@ This repo is public. Keep names, ages, school details and test scores out of it.
   on shared jobs. `stones.only()` hides the other path's sleeping stones.
 - **Always one clear next step,** spoken for the Gatherer. New features need a goal
   in `goals.js`.
+- **Tools come from learning,** gems only make them stronger. The rune door opens for
+  eight stones at the top level, never for gems.
 
 ## Look
 
@@ -57,11 +59,12 @@ included. Sharpness drops before frame rate does (`measure()` in `main.js`).
 | `src/sky.js` | Time of day, light, clouds, glowing halos |
 | `src/people.js` | The two mayors, from the sculpted parts |
 | `src/stones.js` | The stonefolk: where they sleep, how they wake and work |
-| `src/lessons/` | Every lesson. No 3D in here. `gatherer.js` and `builder.js` hold the skills, `harder.js` the Builder's levels 4 and 5, `more.js` later skills for both, `house.js` the building questions, `draw.js` the pictures, `index.js` levels, review dates and the bridge |
+| `src/lessons/` | Every lesson. No 3D in here. `gatherer.js` and `builder.js` hold the skills, `harder.js` the Builder's levels 4 and 5, `more.js` later skills for both, `house.js` the building questions, `cave.js` tools, geodes and what the rune door needs, `draw.js` the pictures, `index.js` levels, review dates and the bridge |
 | `src/teach.js` | The lesson panel, village plans, bridge and parent page |
 | `src/goals.js` | The one next thing to do. Never returns nothing, never sends a mayor to the other path |
 | `src/houses.js` | House plots, the four building steps, walking in, the bed |
 | `src/piles.js` | The stockpile: one real log or stone for each one owned, ten to a layer |
+| `src/cave.js` | The Humming Cave, its gems, the workbench and tool shapes. The inside is built out over the sea and the mayor is moved there |
 | `src/voice.js` | Reading aloud and sounds |
 | `tools/sculpt.mjs` | Makes `models/cast.bin`. Run it after changing a shape, never edit the .bin |
 | `src/player.js` | Movement, collisions, camera |
@@ -80,7 +83,7 @@ The island grows from a fixed seed, so both iPads get the same trees. Never use
 4. **Build the first bridge.** Built, for one iPad. Sharing the job needs step 2.
 5. **Survive.** Houses and sleep are built. Next: farming, food, nights that matter. Hand work is slow, taught villagers are fast.
 6. **Bring in the questions** from Learning Games, with explanations and the missing grade 4 and 5 topics.
-7. **Outer islands.** Monsters, trained guards, mining, crafting, boats.
+7. **Outer islands.** Monsters, trained guards, crafting, boats. Mining and tools are built, in the Humming Cave. Voltanite is being saved for the first sword.
 8. **Carry over the rest** of Learning Games.
 9. **Fly**, then 10. **leave the planet.** Long-term. Do not design in detail yet.
 

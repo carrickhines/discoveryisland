@@ -21,7 +21,7 @@ export const decks = [];
 /** The surface under a pair of feet at height y: the ground, or a bridge or dock above it. */
 export function floorAt(x, z, y, stepUp) {
   let f = heightAt(x, z);
-  for (const d of decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y >= d.y - stepUp && d.y > f) f = d.y;
+  for (const d of decks) if (!d.off && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y >= d.y - stepUp && d.y > f) f = d.y;
   return f;
 }
 
@@ -64,7 +64,7 @@ export function plantTrees(scene, keepClear = []) {
     const beach = y < 1.75, wood = noise(x / 58 + 31, z / 58 + 7);
     if (luck > (beach ? 0.05 : smooth(0.4, 0.68, wood) * 0.62 + 0.035)) continue;
     if (hypot(x - VILLAGE.x, z - VILLAGE.z) < 36 || hypot(x - ISLET.x, z - ISLET.z) < 7 || slopeAt(x, z) > 0.62 || pathDistance(x, z) < 3.4) continue;
-    if (Object.values(PLACES).some((p) => hypot(x - p.x, z - p.z) < (p === PLACES.pond ? 27 : 19))) continue;
+    if (Object.values(PLACES).some((p) => hypot(x - p.x, z - p.z) < (p === PLACES.pond ? 27 : p === PLACES.cave ? 8.5 : 19))) continue;
     if (keepClear.some((p) => hypot(x - p.x, z - p.z) < 6)) continue;
     const kind = beach ? 'palm' : y > 13 || noise(x / 90 + 80, z / 90) > 0.4 ? 'pine' : 'broad', id = `${floor((x + HALF) / tile)},${floor((z + HALF) / tile)},${kind}`;
     if (!groups.has(id)) groups.set(id, { kind, list: [] });

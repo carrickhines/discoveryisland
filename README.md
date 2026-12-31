@@ -15,6 +15,9 @@ what it was told, then the game shows what happened, why, and how to get it righ
   angles, volume, coordinates and careful words. A mayor only meets his own stones.
 - **Your own house.** Pick a spot, a size and colors, answer the building questions,
   then walk in and sleep until morning.
+- **Tools and a cave.** Make an axe, a pickaxe and a lantern at the workbench, break
+  into the Humming Cave and mine gems that grow back each morning. A rune door at the
+  back opens only when eight stones have been taught to the top level.
 - **A real stockpile.** Every log and stone is there in the village, ten to a layer,
   and bundled in tens on the screen.
 - **Always one next step:** a light, arrows on the ground and a card that says what
