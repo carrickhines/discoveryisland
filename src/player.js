@@ -23,7 +23,7 @@ function canStand(p, x, z) {
 
 export function movePlayer(p, input, camYaw, dt) {
   const s = sin(camYaw), c = cos(camYaw), wx = c * input.x - s * input.y, wz = -s * input.x - c * input.y, k = 1 - exp(-dt * (p.air ? 4 : 11));
-  p.vx = lerp(p.vx, wx * PLAYER.speed, k); p.vz = lerp(p.vz, wz * PLAYER.speed, k);
+  p.vx = lerp(p.vx, wx * PLAYER.speed * (p.swift || 1), k); p.vz = lerp(p.vz, wz * PLAYER.speed * (p.swift || 1), k);
   const speed = hypot(p.vx, p.vz);
   if (hypot(input.x, input.y) > 0.05) p.yaw += angleTo(p.yaw, atan2(p.vx, p.vz)) * (1 - exp(-dt * 12));
   const ox = p.x, oz = p.z;
@@ -54,7 +54,7 @@ export function makeCamera(p) {
       cam.yaw -= input.x * dt * 1.15 * (input.y > -0.5 ? 1 : 0.3);
       cam.pitch = lerp(cam.pitch, cam.tilt ?? CAMERA.pitch, (1 - exp(-dt * 0.7)) * p.pace);
     }
-    const k = 1 - exp(-dt * 14); cam.x = lerp(cam.x, p.x, k); cam.z = lerp(cam.z, p.z, k); cam.y = lerp(cam.y, p.y + CAMERA.height, 1 - exp(-dt * 9));
+    const k = 1 - exp(-dt * 14); cam.x = lerp(cam.x, p.x, k); cam.z = lerp(cam.z, p.z, k); cam.y = lerp(cam.y, p.y + CAMERA.height + (cam.lift || 0), 1 - exp(-dt * 9));
     const dx = sin(cam.yaw) * cos(cam.pitch), dy = sin(cam.pitch), dz = cos(cam.yaw) * cos(cam.pitch);
     const far = cam.indoors ? 6.2 : CAMERA.distance; let clear = far;
     for (let d = CAMERA.minDistance; d <= far; d += 0.55) {

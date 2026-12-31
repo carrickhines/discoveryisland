@@ -4,10 +4,11 @@
 import { SKILLS, place, ask, chance, same, record, finish, rusty, blank, bridgeJob, testBridge, DAY } from '../src/lessons/index.js';
 import { HOUSE_SKILLS, houseSkill } from '../src/lessons/house.js';
 import { CAVE_SKILLS } from '../src/lessons/cave.js';
+import { PET_SKILLS } from '../src/lessons/pets.js';
 let failed = 0; const fails = new Map(), bad = (id, what) => { failed++; const k = `${id}: ${what}`; if (!fails.has(k)) fails.set(k, 1); };
 let seed = 11; const next = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const R = chance(next), BRITISH = /\b(colour|metre|litre|centimetre|grey|maths|favourite)/i; let count = 0;
-for (const s of [...SKILLS, ...HOUSE_SKILLS, ...CAVE_SKILLS, ...[14, 16, 18, 20].flatMap((w) => [16, 18, 20, 22, 24].flatMap((d) => [0, 1, 2, 3].map((i) => houseSkill('build', i, { w, d }))))]) for (const level of /h-/.test(s.id) ? [1] : s.top === 5 ? [1, 2, 3, 4, 5] : [1, 2, 3]) for (let i = 0; i < 400; i++) {
+for (const s of [...SKILLS, ...HOUSE_SKILLS, ...CAVE_SKILLS, ...PET_SKILLS, ...[14, 16, 18, 20].flatMap((w) => [16, 18, 20, 22, 24].flatMap((d) => [0, 1, 2, 3].map((i) => houseSkill('build', i, { w, d }))))]) for (const level of /h-/.test(s.id) ? [1] : s.top === 5 ? [1, 2, 3, 4, 5] : [1, 2, 3]) for (let i = 0; i < 400; i++) {
   const p = ask(s, level, R); count++; const a = String(typeof p.answer === 'number' ? p.answer.toLocaleString('en-US') : p.answer), last = p.steps[p.steps.length - 1], all = [p.q, ...p.steps, ...p.wrong.map((w) => w.why)].join(' ');
   if (!last.includes(a)) bad(s.id, `the last step does not reach the answer (${a}): ${last}`);
   if (p.pick && new Set(p.options).size !== p.options.length) bad(s.id, 'the same choice twice'); if (p.pick && p.options.filter((v) => same(p.answer, v)).length !== 1) bad(s.id, 'not exactly one right choice'); if (p.pick && p.options.length < 3) bad(s.id, `only ${p.options.length} choices for ${p.q}`);
@@ -37,5 +38,5 @@ for (let i = 0; i < 1500; i++) for (const id of ['b-ops', 'b-pct', 'b-mean', 'b-
   else if (id === 'b-ratio') v = lv < 4 ? n[2] / n[1] * n[0] : lv < 5 ? n[2] / (n[0] + n[1]) * n[0] : n[2] / Math.abs(n[0] - n[1]) * (n[0] + n[1]);
   else if (id === 'b-neg') v = lv < 4 ? n[0] + n[1] : lv < 5 ? n[0] - n[1] : n[0] - n[1] * n[2] + n[3];
   if (Math.abs(v - a) > 1e-6) bad(id, `worked out ${v}, stored ${a}: ${p.q}`); }
-if (process.argv[2] === 'show') for (const s of [...SKILLS, ...HOUSE_SKILLS, ...CAVE_SKILLS]) for (const level of s.top === 5 ? [3, 4, 5] : [1, 3]) { const p = ask(s, level, R), w = p.wrong[0]; console.log(`\n${s.name}, ${s.title}, level ${level}\n  ${p.q}\n  ${p.pick ? p.options.join(' | ') : 'typed'}  ->  ${p.answer}${p.unit || ''}\n  if ${w.v}: ${p.did(w.v).text} ${w.why}\n  ${p.steps.join(' ')}`); }
+if (process.argv[2] === 'show') for (const s of [...SKILLS, ...HOUSE_SKILLS, ...CAVE_SKILLS, ...PET_SKILLS]) for (const level of s.top === 5 ? [3, 4, 5] : [1, 3]) { const p = ask(s, level, R), w = p.wrong[0]; console.log(`\n${s.name}, ${s.title}, level ${level}\n  ${p.q}\n  ${p.pick ? p.options.join(' | ') : 'typed'}  ->  ${p.answer}${p.unit || ''}\n  if ${w.v}: ${p.did(w.v).text} ${w.why}\n  ${p.steps.join(' ')}`); }
 for (const k of fails.keys()) console.log('FAIL', k); console.log(failed ? `\n${failed} problems` : `${count} questions from ${SKILLS.length} skills, all good`); process.exit(failed ? 1 : 0);

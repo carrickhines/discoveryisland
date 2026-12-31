@@ -29,6 +29,8 @@ This repo is public. Keep names, ages, school details and test scores out of it.
   in `goals.js`.
 - **Tools come from learning,** gems only make them stronger. The rune door opens for
   eight stones at the top level, never for gems.
+- **Pets are never sad, hungry or lost.** They wait happily in the meadow. No feeding
+  chores and nothing that makes a child feel he must come back.
 
 ## Look
 
@@ -59,12 +61,13 @@ included. Sharpness drops before frame rate does (`measure()` in `main.js`).
 | `src/sky.js` | Time of day, light, clouds, glowing halos |
 | `src/people.js` | The two mayors, from the sculpted parts |
 | `src/stones.js` | The stonefolk: where they sleep, how they wake and work |
-| `src/lessons/` | Every lesson. No 3D in here. `gatherer.js` and `builder.js` hold the skills, `harder.js` the Builder's levels 4 and 5, `more.js` later skills for both, `house.js` the building questions, `cave.js` tools, geodes and what the rune door needs, `draw.js` the pictures, `index.js` levels, review dates and the bridge |
+| `src/lessons/` | Every lesson. No 3D in here. `gatherer.js` and `builder.js` hold the skills, `harder.js` the Builder's levels 4 and 5, `more.js` later skills for both, `house.js` the building questions, `cave.js` tools, geodes and what the rune door needs, `pets.js` tricks, `draw.js` the pictures, `index.js` levels, review dates and the bridge |
 | `src/teach.js` | The lesson panel, village plans, bridge and parent page |
 | `src/goals.js` | The one next thing to do. Never returns nothing, never sends a mayor to the other path |
 | `src/houses.js` | House plots, the four building steps, walking in, the bed |
 | `src/piles.js` | The stockpile: one real log or stone for each one owned, ten to a layer |
 | `src/cave.js` | The Humming Cave, its gems, the workbench and tool shapes. The inside is built out over the sea and the mayor is moved there |
+| `src/pets.js` | The four pets and their meadow: following, tricks, talents, riding |
 | `src/voice.js` | Reading aloud and sounds |
 | `tools/sculpt.mjs` | Makes `models/cast.bin`. Run it after changing a shape, never edit the .bin |
 | `src/player.js` | Movement, collisions, camera |

@@ -19,13 +19,13 @@ export function makeControls(view, stickEl, knobEl, jumpEl) {
   const up = (e) => { if (stick?.id === e.pointerId) drop(); if (look?.id === e.pointerId) { look = null; input.looking = false; } };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(n, up);
   jumpEl.addEventListener('pointerdown', (e) => { e.preventDefault(); input.jump = true; });
-  addEventListener('keydown', (e) => { if (e.target.closest?.('button')) return; keys.add(e.code); if (e.code === 'Space') { input.jump = true; e.preventDefault(); } if (e.code.startsWith('Arrow')) e.preventDefault(); });
+  addEventListener('keydown', (e) => { if (e.target.closest?.('button, input')) return; keys.add(e.code); if (e.code === 'Space') { input.jump = true; e.preventDefault(); } if (e.code.startsWith('Arrow')) e.preventDefault(); });
   addEventListener('keyup', (e) => keys.delete(e.code));
   const reset = () => { keys.clear(); drop(); look = null; input.looking = false; };
   addEventListener('blur', reset); document.addEventListener('visibilitychange', reset);
   // Stop iPad gestures that would zoom, scroll or select in the middle of a game.
-  for (const n of ['gesturestart', 'contextmenu', 'selectstart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault());
-  document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  for (const n of ['gesturestart', 'contextmenu', 'selectstart', 'dblclick']) document.addEventListener(n, (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+  document.addEventListener('touchmove', (e) => { if (!e.target.closest?.('#panel') || e.touches.length > 1) e.preventDefault(); }, { passive: false });   // long panels may scroll
   const held = (...c) => c.some((k) => keys.has(k));
   return { input, read() {
     let x = input.x, y = input.y; if (held('KeyA', 'ArrowLeft')) x -= 1; if (held('KeyD', 'ArrowRight')) x += 1; if (held('KeyW', 'ArrowUp')) y += 1; if (held('KeyS', 'ArrowDown')) y -= 1;

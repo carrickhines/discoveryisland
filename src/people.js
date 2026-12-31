@@ -22,7 +22,8 @@ export function makeMayor(cast, who, scale) {
   let lamp = null; if (cast[`${who}.lantern`]) { lamp = new THREE.Group(); const m = new THREE.Mesh(cast[`${who}.lantern`].geometry, paint), f = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffd592' })); m.geometry.computeBoundingBox(); m.position.y = 0.03 - m.geometry.boundingBox.max.y; m.castShadow = true; f.position.y = -0.165; f.scale.y = 1.7; lamp.add(m, f); root.add(lamp); }
   const hand = new THREE.Vector3(); let step = 0, swing = 0, chop = 0, tall = 0;
   let held = null; const grip = new THREE.Group(); grip.position.set(0, -0.27, 0.02); g.foreL.add(grip);
-  return { root, lamp, hit() { chop = 1; },
+  let riding = false;
+  return { root, lamp, sit(v) { riding = v; }, hit() { chop = 1; },
     /** Put a tool in his free hand, or take it away. */
     hold(mesh) { if (mesh === held) return; if (held) grip.remove(held); held = mesh; if (mesh) grip.add(mesh); },
     /** `pace` runs from 0, standing, to 1, full speed. `air` is true mid-jump. `teach` is true in a lesson. */
@@ -33,6 +34,7 @@ export function makeMayor(cast, who, scale) {
       if (tall > 0.01) { g.armL.rotation.x = lerp(g.armL.rotation.x, -1.25 + sin(time * 2.3) * 0.14, tall); g.foreL.rotation.x = lerp(g.foreL.rotation.x, -0.5, tall); }
       if (chop > 0) { const c = sin(chop * PI); g.armL.rotation.x = -2.3 * c; g.foreL.rotation.x = -0.4 - 0.7 * c; g.body.rotation.x = 0.22 * c; } else g.body.rotation.x = 0.07 * swing;
       g.armR.rotation.z = 0.1; g.armL.rotation.z = -0.1; g.body.position.y = joint('body')[1] + bob + sin(time * 1.9) * 0.005; g.body.rotation.y = a * 0.07 * swing; g.head.rotation.y = -a * 0.05 * swing + sin(time * 0.5) * 0.12 * (1 - swing); g.head.rotation.x = -0.05 * swing;
+      if (riding) for (const [s, k] of [['R', 1], ['L', -1]]) { g[`leg${s}`].rotation.set(-1.1, 0, 0.5 * k); g[`shin${s}`].rotation.x = 1; } else { g.legR.rotation.z = g.legL.rotation.z = 0; }
       if (lamp) { root.updateMatrixWorld(true); hand.set(0, -0.27, 0.02); g.foreR.localToWorld(hand); root.worldToLocal(hand); lamp.position.copy(hand); lamp.rotation.set(sin(step * 1) * 0.16 * swing, 0, cos(step) * 0.1 * swing); }
     } };
 }

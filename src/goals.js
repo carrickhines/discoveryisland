@@ -3,17 +3,21 @@ import { PATHS, TOP, rusty } from './lessons/index.js';
 import { STAGES } from './lessons/house.js';
 import { PLOTS } from './houses.js';
 import { TOOLS, GEMS, DOOR, doorRunes } from './lessons/cave.js';
+import { PET_AT, TRICKS, tricksOf } from './lessons/pets.js';
+import { GATE } from './pets.js';
 import { NODES, MOUTH, BENCH, SPOTS } from './cave.js';
 
 export const PROJECTS = { lamps: { name: 'Lamps along the shore road', about: 'Light the way to the Broken Bridge.', wood: 14, stone: 10 }, hall: { name: 'The Long Hall', about: 'A big house where every stone can shelter.', wood: 36, stone: 36 } };
 export const canPay = (stock, p) => stock.wood >= p.wood && stock.stone >= p.stone;
 export const homeOf = (save, who) => { const mine = Object.entries(save.houses).filter(([, h]) => h.by === who); return mine.find(([, h]) => h.stage < 4) || mine[0] || null; };
 
-export function nextGoal({ save, who, now, night, stones, bridge }) {
+export function nextGoal({ save, who, now, night, stones, bridge, petAt = { x: 0, z: 0 } }) {
   const kid = save.kids[who], path = kid.path, list = PATHS[path].skills, rec = (s) => kid.skills[s.id], learned = list.filter((s) => rec(s)?.learned).length, asleep = list.find((s) => !rec(s)?.learned), stock = save.stock, home = homeOf(save, who);
   const spot = (id) => PLOTS.find((p) => p.id === id), stone = (s, label, say, kind = 'teach') => { const st = stones.get(s.id); return { key: `${kind}-${s.id}-${rec(s)?.tries || 0}`, kind, icon: kind === 'wake' ? '✦' : '★', id: s.id, x: st.x, z: st.z, name: label, say }; };
   const tools = save.tools[who] || {}, day = save.day || 1, bench = (t) => ({ key: `tool-${t.id}`, kind: 'tool', icon: '⚒', id: t.id, x: BENCH.x, z: BENCH.z + 1.5, name: `Make ${t.a}`, say: `You can make ${t.a}! Follow the lights to the workbench.` });
+  const pets = save.pets[who] || {}, have = Object.keys(pets).length, along = pets[save.pet[who]]; if (have < 4 && (learned >= PET_AT[have] || !asleep)) return { key: `pet-${have}`, kind: 'pet', icon: '♥', id: 'meadow', x: GATE.x, z: GATE.z, name: have ? 'Meet another pet' : 'Choose a pet', say: have ? 'Another pet wants to be your friend! Follow the lights to the meadow.' : 'You can have a pet! Follow the lights to the Pet Meadow.' };
   const make = TOOLS.find((t) => !t.gems && !tools[t.id]); if (make && (learned >= make.after || !asleep) && canPay(stock, make)) return bench(make);
+  const todo = along && along.day !== day && tricksOf(save.pet[who]).find((t) => !along.tricks[t]); if (todo) return { key: `trick-${save.pet[who]}-${todo}`, kind: 'trick', icon: '♥', id: todo, pet: save.pet[who], x: petAt.x, z: petAt.z, name: `Teach ${along.name} to ${TRICKS[todo].to}`, say: `${along.name} wants to learn something! Tap the glowing button.` };
   if (tools.pick && !save.opened.cave) return { key: 'cave-in', kind: 'cave', icon: '⛏', id: 'cave', x: MOUTH.x, z: MOUTH.z, name: 'Break into the cave', say: 'There is a cave behind the cracked rock. Go and break it with your pickaxe!' };
   if (tools.pick && save.opened.cave && !night) {
     const strong = TOOLS.find((t) => t.gems && tools[t.needs] && !tools[t.id] && (save.gems[t.gems[0]] || 0) >= t.gems[1]); if (strong) return bench(strong);

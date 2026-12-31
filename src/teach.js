@@ -2,6 +2,7 @@
 import { PATHS, SKILLS, TOP, place, ask, chance, same, record, finish, blank, rusty, bridgeJob, testBridge } from './lessons/index.js';
 import { STAGES, HOUSE_SKILLS, houseSkill, front } from './lessons/house.js';
 import { TOOLS, GEMS, CAVE_SKILLS, caveSkill, DOOR, doorRunes } from './lessons/cave.js';
+import { PETS, PET_AT, PET_SKILLS, TRICKS, tricksOf, petSkill } from './lessons/pets.js';
 import { WALLS, ROOFS } from './houses.js';
 import { PROJECTS, canPay } from './goals.js';
 import * as D from './lessons/draw.js';
@@ -10,7 +11,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const frac = (s) => esc(s).replace(/(\d+)\/(\d+)/g, '<span class="frac"><i>$1</i><i>$2</i></span>');
 const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onGift, onPay, onTool, voice, onChange, onLearned, onBuilt, onClose }) {
+export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onGift, onPay, onTool, onPet, ride, voice, onChange, onLearned, onBuilt, onClose }) {
   const R = chance(); let st = null, rec = null, q = null, hits = 0, missed = 0, recent = [], typed = '', stage = '', aloud = false, job = null;
   const say = (t, force) => { if (aloud || force) voice.say(t); };
   const draw = (html, stageName) => { stage = stageName; el.innerHTML = html; el.scrollTop = 0; el.hidden = false; };
@@ -42,6 +43,7 @@ export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onG
   const submit = () => { if (/\d/.test(typed)) answer(Number(typed)); };
   function answer(v) {
     const ok = same(q.answer, v), w = ok ? null : q.why(v); record(rec, ok, w?.tag, st.top || TOP); rec.at = Date.now(); onChange(); st.joy = ok; st.mood = ok ? 1.6 : 3; voice.play(ok ? 'right' : 'wrong');
+    if (job?.pet) onPet(job.pet, ok ? 'happy' : 'huh');
     if (ok) { hits++; const a = `${typeof v === 'number' ? v.toLocaleString('en-US') : v}${q.unit || ''}`; slate(st, a.length < 9 ? a : 'Yes!', true);
       draw(`${head(st.name, sub(), pips())}<div class="pic">${q.after}</div><p class="q good">${frac(praise(a))}</p><button class="go" id="next">${hits >= need() ? (job ? job.label : save.awake[st.id] ? 'Finish' : 'Wake the stone') : 'Next'}</button>`, 'right'); on('.close', close); on('#next', () => (hits < need() ? next() : job ? job.done() : learned())); say(hits >= need() ? 'Just right!' : 'Just right! Next.'); }
     else { missed++; const d = q.did(v); slate(st, '?', true); draw(`${head(st.name, 'What happened', pips())}<div class="pic">${d.pic}</div><p class="q bad">${frac(d.text)}</p><button class="go" id="why">Find out why</button>`, 'happened'); on('.close', close); on('#why', () => explain(w)); say(d.text); }
@@ -100,6 +102,26 @@ export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onG
     draw(`${head('The rune door', `${n} of ${d.need} runes lit`)}<div class="pips big">${Array.from({ length: d.need }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div><p class="q">${tip}</p><p class="note">Something blue is humming on the other side.</p><button class="go" id="done">${ok ? 'Push the door' : 'Not yet'}</button>`, 'door'); on('.close', close); on('#done', () => { close(); if (ok) open(); }); say(tip);
   }
 
+  /* ---------- pets ---------- */
+  const zoo = () => (save.pets[who()] ||= {}), learnedNow = () => PATHS[kid().path].skills.filter((s) => kid().skills[s.id]?.learned).length;
+  function meadow() {
+    st = null; job = null; aloud = PATHS[kid().path].aloud; const mine = zoo(), have = Object.keys(mine).length, know = learnedNow(), room = PET_AT.filter((n) => know >= n).length > have, wait = PET_AT[have] - know;
+    draw(`${head('The Pet Meadow', have < 4 ? (room ? 'Pick a pet to be your friend' : `Wake ${wait} more ${wait === 1 ? 'stone' : 'stones'} for your next pet`) : 'All four are your friends')}<ul class="plans">${PETS.map((p) => { const m = mine[p.id], on_ = save.pet[who()] === p.id; return `<li><div class="face">${p.icon}</div><div><b>${esc(m ? m.name : `The ${p.kind}`)}</b><span>${m ? `${tricksOf(p.id).filter((t) => m.tricks[t]).length} of 4 tricks` : p.about}</span></div>${m ? `<button data-take="${p.id}">${on_ ? 'Stay here' : 'Come along'}</button>` : `<button data-pet="${p.id}" ${room ? '' : 'disabled'}>Choose</button>`}</li>`; }).join('')}</ul>`, 'meadow');
+    on('.close', close); on('[data-take]', (b) => { const id = b.dataset.take; save.pet[who()] = save.pet[who()] === id ? null : id; onPet(save.pet[who()], 'happy'); onChange(); close(); }); on('[data-pet]', (b) => naming(b.dataset.pet)); say(have ? 'These are your pets.' : 'Pick a pet to be your friend!');
+  }
+  function naming(id) {
+    const p = PETS.find((x) => x.id === id); draw(`${head(`Your new ${p.kind}`, 'Give your pet a name')}<div class="pic">${D.picture(p.icon)}</div><div class="options two">${p.names.map((n) => `<button data-name="${n}">${n}</button>`).join('')}</div><label class="note">Or type a name<input id="petname" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false"></label><button class="go" id="named" disabled>That's the name</button>`, 'naming');
+    const input = el.querySelector('#petname'), ok = el.querySelector('#named'), pick = (n) => { zoo()[id] = { name: n, tricks: {} }; save.pet[who()] = id; onPet(id, 'happy'); onChange(); voice.play('rune'); pet(`${n} is your friend now!`); };
+    input.addEventListener('input', () => { ok.disabled = !input.value.trim(); }); on('.close', close); on('[data-name]', (b) => pick(b.dataset.name)); on('#named', () => { const n = input.value.replace(/[<>&"{}]/g, '').trim().slice(0, 12); if (n) pick(n); }); say(`What is your ${p.kind}'s name?`);
+  }
+  function pet(note) {
+    st = null; job = null; aloud = PATHS[kid().path].aloud; const id = save.pet[who()], m = zoo()[id]; if (!m) return meadow(); const list = tricksOf(id);
+    draw(`${head(m.name, `Your ${id}`)}${note ? `<p class="q good">${esc(note)}</p>` : ''}<ul class="plans">${list.map((t) => `<li class="${m.tricks[t] ? 'done' : ''}"><div><b>${TRICKS[t].name}</b><span>${m.tricks[t] ? HELP[t] : `Teach ${esc(m.name)} to ${TRICKS[t].to}`}</span></div><button data-${m.tricks[t] ? 'do' : 'teach'}="${t}">${m.tricks[t] ? (t === 'ride' ? (ride.on() ? 'Get off' : 'Get on') : 'Do it') : 'Teach'}</button></li>`).join('')}</ul><button class="go" id="love">Pet ${esc(m.name)}</button>`, 'pet');
+    on('.close', close); on('#love', () => { onPet(id, 'happy'); voice.play('got'); }); on('[data-do]', (b) => { if (b.dataset.do === 'ride') { close(); ride.set(!ride.on()); } else onPet(id, b.dataset.do); }); on('[data-teach]', (b) => trick(b.dataset.teach)); say(note || `${m.name} wants to play.`);
+  }
+  const HELP = { fetch: 'Brings 2 logs now and then', dig: 'Digs up a gem now and then', egg: 'Leaves a surprise each morning', ride: 'Faster than walking', spin: 'Round and round', jump: 'Up and over', speak: 'Hello!' };
+  function trick(t) { const id = save.pet[who()], m = zoo()[id]; if (!m) return; st = null; startJob(petSkill(kid().path, id, t, m.name), 1, 1, `Teach ${TRICKS[t].name}`, () => { m.tricks[t] = 1; m.day = save.day; job = null; st = null; onPet(id, t); onChange(); voice.play('rune'); pet(`${m.name} learned to ${t === 'egg' ? 'lay an egg' : TRICKS[t].to}!`); }); job.pet = id; }
+
   /* ---------- building plans ---------- */
   function plans() {
     st = null; aloud = PATHS[kid().path].aloud; const have = save.stock, line = (id, p) => { const w = Math.max(0, p.wood - have.wood), s = Math.max(0, p.stone - have.stone), done = save.built[id]; return `<li class="${done ? 'done' : ''}"><div><b>${p.name}</b><span>${done ? 'Built' : p.about}</span>${done ? '' : `<span class="cost">${p.wood} wood, ${p.stone} stone${w || s ? `. Still need ${[w && `${w} wood`, s && `${s} stone`].filter(Boolean).join(' and ')}` : ''}</span>`}</div>${done ? '' : `<button data-build="${id}" ${w || s ? 'disabled' : ''}>Build</button>`}</li>`; };
@@ -138,9 +160,9 @@ export function makeTeacher({ el, save, kid, who, stones, nextName, onHouse, onG
 
   /* ---------- for parents ---------- */
   function report() {
-    st = null; aloud = false; const names = { blue: 'Blue mayor', red: 'Red mayor' }, now = Date.now(), body = Object.entries(save.kids).filter(([k]) => names[k]).map(([k, v]) => { const rows = [...SKILLS, ...HOUSE_SKILLS, ...CAVE_SKILLS].filter((s) => v.skills[s.id]?.tries).map((s) => { const r = v.skills[s.id], miss = Object.entries(r.misses).sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${s.title}</td><td>${s.area === 'House' ? 'Building' : `${r.level} of ${s.top || TOP}`}</td><td>${r.right} of ${r.tries}</td></tr>${miss ? `<tr class="miss"><td colspan="3">Most common slip: ${esc(miss[0])} (${miss[1]})${rusty(r, now) ? '. Due for review' : ''}</td></tr>` : ''}`; }).join(''); return `<h3>${names[k]}, ${PATHS[v.path].label}</h3>${rows ? `<table><thead><tr><th>Skill</th><th>Level</th><th>Right</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">No lessons yet.</p>'}`; }).join('');
+    st = null; aloud = false; const names = { blue: 'Blue mayor', red: 'Red mayor' }, now = Date.now(), body = Object.entries(save.kids).filter(([k]) => names[k]).map(([k, v]) => { const rows = [...SKILLS, ...HOUSE_SKILLS, ...CAVE_SKILLS, ...PET_SKILLS].filter((s) => v.skills[s.id]?.tries).map((s) => { const r = v.skills[s.id], miss = Object.entries(r.misses).sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${s.title}</td><td>${s.area === 'House' ? 'Building' : `${r.level} of ${s.top || TOP}`}</td><td>${r.right} of ${r.tries}</td></tr>${miss ? `<tr class="miss"><td colspan="3">Most common slip: ${esc(miss[0])} (${miss[1]})${rusty(r, now) ? '. Due for review' : ''}</td></tr>` : ''}`; }).join(''); return `<h3>${names[k]}, ${PATHS[v.path].label}</h3>${rows ? `<table><thead><tr><th>Skill</th><th>Level</th><th>Right</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">No lessons yet.</p>'}`; }).join('');
     draw(`${head('For parents', 'What each mayor has practiced on this iPad')}${body}<p class="note">Every question counts once, on the first try. Each mayor only gets questions from his own path. Gatherer moves up a level after three right in a row. Builder starts at level 3 and moves up faster. Two misses in a row moves either one down.</p>`, 'report'); on('.close', close);
   }
   addEventListener('keydown', (e) => { if (!stage) return; if (e.key === 'Escape') return close(); if (stage === 'question' && q && !q.pick) { if (/^[0-9.]$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('⌫'); else if (e.key === 'Enter') submit(); } });
-  return { open, plans, bridge, house, bench, geode, runeDoor, report, close, slateFor, get busy() { return !!stage; }, get stone() { return job ? null : st; }, get job() { return job; }, get question() { return q; }, get stage() { return stage; } };
+  return { open, plans, bridge, house, bench, meadow, pet, trick, geode, runeDoor, report, close, slateFor, get busy() { return !!stage; }, get stone() { return job ? null : st; }, get job() { return job; }, get question() { return q; }, get stage() { return stage; } };
 }
